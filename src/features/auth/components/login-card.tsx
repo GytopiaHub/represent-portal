@@ -17,7 +17,10 @@ export async function LoginCard({ searchParams }: { searchParams: Promise<{ erro
 
   return (
     <Card className="w-full max-w-sm items-center gap-4 px-6 text-center">
-      <Image src="/logo.svg" alt="" width={56} height={56} />
+      {/* Card strips top padding when an <img> is its first child, so keep the logo wrapped. */}
+      <div>
+        <Image src="/logo.svg" alt="" width={56} height={56} />
+      </div>
       <h1 className="text-xl font-bold tracking-tight">Sign in to RepresENT</h1>
       <p className="text-muted-foreground">Use the Google account your crew leader added.</p>
       {error && (
