@@ -2,11 +2,10 @@ import Image from "next/image";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ROLE_LABELS } from "@/lib/roles";
-import { requireUser } from "@/server/auth/session";
+import type { CurrentUser } from "@/server/auth/session";
 import { SignOutButton } from "./auth-buttons";
 
-export async function ProfileCard() {
-  const user = await requireUser();
+export function ProfileCard({ user }: { user: CurrentUser }) {
   return (
     <Card className="w-full max-w-sm items-center gap-3 px-6 text-center">
       {/* Card strips top padding when an <img> is its first child, so keep the avatar wrapped. */}

@@ -29,7 +29,7 @@ export const auth = betterAuth({
       }
     },
   },
-  onAPIError: { errorURL: "/login" },
+  onAPIError: { errorURL: "/profile" },
   // nextCookies must be last so it sees cookies set by earlier plugins.
   plugins: [nextCookies()],
 });

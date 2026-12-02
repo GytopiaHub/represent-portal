@@ -1,7 +1,5 @@
 import Image from "next/image";
-import { redirect } from "next/navigation";
 import { Card } from "@/components/ui/card";
-import { getCurrentUser } from "@/server/auth/session";
 import { SignInButton } from "./auth-buttons";
 
 const ERRORS: Record<string, string> = {
@@ -10,7 +8,6 @@ const ERRORS: Record<string, string> = {
 const FALLBACK_ERROR = "Sign-in didn't work. Try again.";
 
 export async function LoginCard({ searchParams }: { searchParams: Promise<{ error?: string | string[] }> }) {
-  if (await getCurrentUser()) redirect("/profile");
   const raw = (await searchParams).error;
   const code = Array.isArray(raw) ? raw[0] : raw;
   const error = code ? (ERRORS[code] ?? FALLBACK_ERROR) : null;
