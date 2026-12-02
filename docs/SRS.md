@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 2.9 · **Date:** 2026-11-26 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 2.10 · **Date:** 2026-12-03 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v2.10:** Sign-in moved onto `/profile` (section 6.4): signed out, it shows the sign-in card, so the Profile tab stays marked. `/login` is gone and redirects to `/profile`.
 > - **v2.9:** Added Google sign-in with Better Auth and two roles, admin and member, set by email lists in env vars (section 6.4). New `/login` and `/profile` pages, UI option A chosen in `docs/ui/login.html`. The dashboard and groups pages stay public for now.
 > - **v2.8:** Group photos on the groups page (section 6.3) use a fixed 4:3 frame. Portrait photos show whole over a blurred copy of themselves instead of being cropped through faces.
 > - **v2.7:** The groups page (section 6.3) is now a casual browse page: no summary tiles, no member positions, and each group and member shows their latest comeback photo from the K-pop Wiki on Fandom, with initials as the fallback. UI option A chosen in `docs/ui/groups-v2.html`.
@@ -108,8 +109,7 @@ A crew portal where members run song covers (crews, recruiting, scheduling), bro
 ```
 app/page.tsx         Channel dashboard (6.1)
 app/groups/page.tsx  Groups (6.3)
-app/login/page.tsx   Sign in (6.4)
-app/profile/page.tsx Profile (6.4)
+app/profile/page.tsx Sign in and profile (6.4)
 app/api/auth/[...all]/route.ts  Better Auth endpoints (6.4)
 ```
 
@@ -215,7 +215,7 @@ Every crew member signs in with Google. Nothing else in the app needs a sign-in 
 
 **Who may sign in:** two env vars, `ADMIN_EMAILS` and `MEMBER_EMAILS`, each a comma-separated list of Google emails, matched ignoring case and spaces (`roleForEmail` in `src/lib/roles.ts`). They're env vars because the repo is public and real emails can't be committed (SEC-4). An email on both lists is an admin. Changing a list needs a redeploy in production, or a dev server restart locally.
 
-- An account on neither list is refused at Google sign-in by Better Auth's `user.validateUserInfo` hook, before any user row is created, and lands on `/login` with "This Google account isn't on the crew list. Ask a crew leader to add you." The hook also runs on every later Google sign-in.
+- An account on neither list is refused at Google sign-in by Better Auth's `user.validateUserInfo` hook, before any user row is created, and lands on `/profile` with "This Google account isn't on the crew list. Ask a crew leader to add you." The hook also runs on every later Google sign-in.
 - The role is never stored. `getCurrentUser()` works it out from the lists on every request, so someone taken off both lists counts as signed out straight away, even with a live session.
 - When roles are managed in the app, the role moves into the `user` table and these lists become the bootstrap.
 
@@ -223,11 +223,12 @@ Every crew member signs in with Google. Nothing else in the app needs a sign-in 
 
 **Tables** (`src/db/schema/auth.ts`): Better Auth's core tables `user`, `session`, `account` and `verification`, with snake_case columns. The export names must stay as they are, because the adapter looks tables up by them.
 
-**Pages:** option A in `docs/ui/login.html`, a centred card on both pages.
+**Page:** `/profile`, option A in `docs/ui/login.html`, a centred card. There is no separate sign-in page, so the Profile tab is marked whether or not someone is signed in.
 
-- `/login`: the logo, "Sign in to RepresENT" and a Sign in with Google button. Shows the not-on-the-list message for `?error=not_on_list` and "Sign-in didn't work. Try again." for any other error. A signed-in user is sent to `/profile`.
-- `/profile`: the Google photo (or the name's initial), name, email, role and a Sign out button, which returns to `/login`. A signed-out user is sent to `/login`.
+- Signed out: the logo, "Sign in to RepresENT" and a Sign in with Google button. Shows the not-on-the-list message for `?error=not_on_list` and "Sign-in didn't work. Try again." for any other error.
+- Signed in: the Google photo (or the name's initial), name, email, role and a Sign out button. Signing out stays on `/profile` and shows the sign-in card.
+- `/login` is a permanent redirect to `/profile` in `next.config.ts`, so old links still work. `requireUser()` sends signed-out users to `/profile` for any page that needs a sign-in later.
 - The top bar has a Profile link, so it stays static and the public pages keep prerendering.
 
-Both pages read the session at request time, so their content streams in behind `<Suspense>` with a skeleton (Cache Components).
+The page reads the session at request time, so their content streams in behind `<Suspense>` with a skeleton (Cache Components).
 

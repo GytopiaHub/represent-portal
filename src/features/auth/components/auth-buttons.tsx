@@ -17,7 +17,7 @@ export function SignInButton() {
         const { error } = await authClient.signIn.social({
           provider: "google",
           callbackURL: "/profile",
-          errorCallbackURL: "/login",
+          errorCallbackURL: "/profile",
         });
         if (error) setPending(false);
       }}
@@ -39,7 +39,6 @@ export function SignOutButton() {
       onClick={async () => {
         setPending(true);
         await authClient.signOut();
-        router.replace("/login");
         router.refresh();
       }}
     >

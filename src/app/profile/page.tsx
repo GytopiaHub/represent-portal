@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AuthCardSkeleton } from "@/features/auth/components/auth-card-skeleton";
-import { ProfileCard } from "@/features/auth/components/profile-card";
+import { ProfileGate } from "@/features/auth/components/profile-gate";
 
 export const metadata: Metadata = { title: "Profile" };
 
-export default function ProfilePage() {
+export default function ProfilePage({ searchParams }: PageProps<"/profile">) {
   return (
     <main className="flex flex-1 items-center justify-center px-4 py-6">
       <Suspense fallback={<AuthCardSkeleton />}>
-        <ProfileCard />
+        <ProfileGate searchParams={searchParams} />
       </Suspense>
     </main>
   );
