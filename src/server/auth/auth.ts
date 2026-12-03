@@ -3,8 +3,6 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { db, account, session, user, verification } from "@/db";
-import { roleForEmail } from "@/lib/roles";
-import { roleLists } from "./role-lists";
 
 // BETTER_AUTH_SECRET and BETTER_AUTH_URL are read from the environment by Better Auth.
 export const auth = betterAuth({
@@ -21,13 +19,19 @@ export const auth = betterAuth({
     },
   },
   user: {
-    // Runs on first sign-in and on every later Google sign-in, so someone
-    // taken off the lists can't sign in again (SRS 6.4).
-    validateUserInfo: ({ user: info }) => {
-      if (!roleForEmail(info.email, roleLists())) {
-        return { error: "not_on_list", errorDescription: "This Google account isn't on the crew list." };
-      }
+    // Anyone can sign in with Google; a new account starts as a pending member
+    // until an admin approves it (SRS 6.4). input: false keeps clients from
+    // choosing their own role or status.
+    additionalFields: {
+      role: { type: "string", required: false, defaultValue: "member", input: false },
+      status: { type: "string", required: false, defaultValue: "pending", input: false },
     },
+  },
+  account: {
+    // db:seed creates the bootstrap admin before they ever sign in. Their first
+    // Google sign-in links to that row by email, and this swaps the placeholder
+    // name for their Google name and photo.
+    accountLinking: { updateUserInfoOnLink: true },
   },
   onAPIError: { errorURL: "/profile" },
   // nextCookies must be last so it sees cookies set by earlier plugins.

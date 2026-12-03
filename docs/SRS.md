@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 2.10 · **Date:** 2026-12-03 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 2.11 · **Date:** 2026-12-03 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v2.11:** Roles moved from env email lists into the `user` table (section 6.4). Anyone can sign in with Google to ask to join and starts as a pending member. New admin-only `/members` page to approve or reject requests and change roles (section 6.5), reached from a Members tab in the top bar that only admins see. UI option C chosen in `docs/ui/members.html`. `db:seed` creates the first admin from `BOOTSTRAP_ADMIN_EMAIL`; `ADMIN_EMAILS` and `MEMBER_EMAILS` are gone.
 > - **v2.10:** Sign-in moved onto `/profile` (section 6.4): signed out, it shows the sign-in card, so the Profile tab stays marked. `/login` is gone and redirects to `/profile`.
 > - **v2.9:** Added Google sign-in with Better Auth and two roles, admin and member, set by email lists in env vars (section 6.4). New `/login` and `/profile` pages, UI option A chosen in `docs/ui/login.html`. The dashboard and groups pages stay public for now.
 > - **v2.8:** Group photos on the groups page (section 6.3) use a fixed 4:3 frame. Portrait photos show whole over a blurred copy of themselves instead of being cropped through faces.
@@ -63,7 +64,7 @@ A crew portal where members run song covers (crews, recruiting, scheduling), bro
 | `BETTER_AUTH_SECRET` | Signs session cookies. Generate with `openssl rand -base64 32`. Use a different value in each environment. |
 | `BETTER_AUTH_URL` | The app's own URL, e.g. `http://localhost:3000`. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth client of type Web application. Redirect URI: `<BETTER_AUTH_URL>/api/auth/callback/google`. |
-| `ADMIN_EMAILS`, `MEMBER_EMAILS` | Who may sign in, as comma-separated Google emails (section 6.4). |
+| `BOOTSTRAP_ADMIN_EMAIL` | Google email of the first admin. Only `npm run db:seed` reads it (section 6.5); the app never does. |
 | `YOUTUBE_CHANNEL_HANDLE` | Handle of the channel the dashboard reports on, e.g. `@Repres_ENT`. Resolved to the channel ID at runtime. If the handle is renamed on YouTube, update this. |
 
 ---
@@ -110,10 +111,11 @@ A crew portal where members run song covers (crews, recruiting, scheduling), bro
 app/page.tsx         Channel dashboard (6.1)
 app/groups/page.tsx  Groups (6.3)
 app/profile/page.tsx Sign in and profile (6.4)
+app/members/page.tsx Member management, admins only (6.5)
 app/api/auth/[...all]/route.ts  Better Auth endpoints (6.4)
 ```
 
-Every page sits under a shared top bar (`src/components/layout/site-nav.tsx`, rendered by the root layout): the logo, then a link per page, with the current page marked by `aria-current`. Add a link there when a page is added.
+Every page sits under a shared top bar (`src/components/layout/site-nav.tsx`, rendered by the root layout): the logo, then a link per page, with the current page marked by `aria-current`. Add a link there when a page is added. Links only some users may see go in the `adminLinks` slot, which the root layout fills from the session behind `<Suspense>` so the rest of the bar stays in the static shell.
 
 ---
 
@@ -210,25 +212,45 @@ Every crew member signs in with Google. Nothing else in the app needs a sign-in 
 
 | Role | Who | Can do |
 |---|---|---|
-| `admin` | Crew leaders, and the app owner | Same as members for now. Admin tools come with later features. |
+| `admin` | Crew leaders, and the app owner | Everything a member can, plus member management (6.5). |
 | `member` | Everyone else on the crew | Sign in and see their profile. |
 
-**Who may sign in:** two env vars, `ADMIN_EMAILS` and `MEMBER_EMAILS`, each a comma-separated list of Google emails, matched ignoring case and spaces (`roleForEmail` in `src/lib/roles.ts`). They're env vars because the repo is public and real emails can't be committed (SEC-4). An email on both lists is an admin. Changing a list needs a redeploy in production, or a dev server restart locally.
+**Joining:** anyone can sign in with Google. A new account becomes a `user` row with role `member` and status `pending`, and stays pending until an admin approves it on `/members` (6.5). Pending accounts see their profile with "Waiting for approval" and nothing else: `requireUser()` treats them as signed out.
 
-- An account on neither list is refused at Google sign-in by Better Auth's `user.validateUserInfo` hook, before any user row is created, and lands on `/profile` with "This Google account isn't on the crew list. Ask a crew leader to add you." The hook also runs on every later Google sign-in.
-- The role is never stored. `getCurrentUser()` works it out from the lists on every request, so someone taken off both lists counts as signed out straight away, even with a live session.
-- When roles are managed in the app, the role moves into the `user` table and these lists become the bootstrap.
+- `role` (`admin` or `member`) and `status` (`pending` or `approved`) are columns on `user` (Postgres enums `user_role` and `user_status`). Better Auth knows them as `user.additionalFields` with `input: false`, so a client can't pick its own role or status at sign-up.
+- `getCurrentUser()` reads both from the session's user row on every request (no cookie cache), so an approval or role change takes effect on the next request.
+- `requireUser()` sends anyone not approved to `/profile`. `requireAdmin()` does the same for anyone who isn't an approved admin.
+- The first admin comes from `db:seed` (6.5), because the repo is public and real emails can't be committed (SEC-4).
 
-**Setup** (`src/server/auth/auth.ts`): Better Auth with the Drizzle adapter, the Google provider (scopes `openid email profile` only, so the consent screen needs no Google verification) and the `nextCookies()` plugin. Endpoints are mounted at `/api/auth/*`. Sign-in and sign-out run in the browser through the Better Auth React client (`src/features/auth/auth-client.ts`).
+**Setup** (`src/server/auth/auth.ts`): Better Auth with the Drizzle adapter, the Google provider (scopes `openid email profile` only, so the consent screen needs no Google verification), `accountLinking.updateUserInfoOnLink` (so the seeded admin's first sign-in swaps the placeholder name for their Google name and photo) and the `nextCookies()` plugin. Endpoints are mounted at `/api/auth/*`. Sign-in and sign-out run in the browser through the Better Auth React client (`src/features/auth/auth-client.ts`).
 
 **Tables** (`src/db/schema/auth.ts`): Better Auth's core tables `user`, `session`, `account` and `verification`, with snake_case columns. The export names must stay as they are, because the adapter looks tables up by them.
 
 **Page:** `/profile`, option A in `docs/ui/login.html`, a centred card. There is no separate sign-in page, so the Profile tab is marked whether or not someone is signed in.
 
-- Signed out: the logo, "Sign in to RepresENT" and a Sign in with Google button. Shows the not-on-the-list message for `?error=not_on_list` and "Sign-in didn't work. Try again." for any other error.
+- Signed out: the logo, "Sign in to RepresENT", "New to the crew? Sign in with Google to ask to join." and a Sign in with Google button. Shows "Sign-in didn't work. Try again." for any `?error=`.
 - Signed in: the Google photo (or the name's initial), name, email, role and a Sign out button. Signing out stays on `/profile` and shows the sign-in card.
+- Pending: the same card with "Waiting for approval" in place of the role and a line saying to refresh once an admin approves.
 - `/login` is a permanent redirect to `/profile` in `next.config.ts`, so old links still work. `requireUser()` sends signed-out users to `/profile` for any page that needs a sign-in later.
 - The top bar has a Profile link, so it stays static and the public pages keep prerendering.
 
 The page reads the session at request time, so their content streams in behind `<Suspense>` with a skeleton (Cache Components).
 
+### 6.5 Member management
+
+Admins approve people who ask to join and decide who else is an admin.
+
+**Seed:** `npm run db:seed` reads `BOOTSTRAP_ADMIN_EMAIL` and, in the same transaction as the groups, creates that user with role `admin`, status `approved`, email verified and the placeholder name "Admin". If the email already exists it is made an approved admin; other users are left alone, so the seed stays safe to re-run. It fails with a clear message if the variable is unset. On that person's first Google sign-in Better Auth finds the row by email and links the Google account to it (Google emails are verified and the row is marked verified). After `db:reset` and `db:seed` the bootstrap admin is the only user.
+
+**Page:** `/members`, option C in `docs/ui/members.html`. Admins only: `listMembers()` calls `requireAdmin()`, which sends everyone else to `/profile`. Admins reach it from a Members tab in the top bar, between Groups and Profile, which only approved admins see. The profile card has no link to it.
+
+- Two tabs. **Members** (left, open by default) lists approved users by name, each with photo, name, email and a Member / Admin toggle; the admin's own row says "(you)". **Requests** (right) lists pending users oldest first with Reject and Approve, and shows a count when any are waiting. With none: "No requests right now. New sign-ins show up here."
+- An action that fails shows its message under that row.
+
+**Actions** (`src/server/members/actions.ts`, server actions). Each calls `requireAdmin()` itself, because server actions can be called by direct POST. Each refreshes the page with `refresh()` on success.
+
+- `approveMember(id)`: pending to approved, as a member.
+- `rejectRequest(id)`: deletes the pending user, which cascades to their sessions and accounts. They can sign in again later to send a new request.
+- `setRole(id, role)`: changes an approved user's role. In a transaction it locks every admin row (`select ... for update`) and refuses to demote the last admin: "The crew needs at least one admin. Make someone else an admin first." Locking means two admins demoting each other at once can't leave none. An admin who demotes themselves is sent to `/profile`.
+- If the row changed since the page loaded (already approved, rejected or gone), the action returns "That account has changed since the page loaded. Refresh and try again."
+- Removing an approved member is not supported yet.

@@ -32,9 +32,18 @@ export function ProfileCard({ user }: { user: CurrentUser }) {
       </div>
       <h1 className="text-xl font-bold tracking-tight">{user.name}</h1>
       <p className="break-all text-muted-foreground">{user.email}</p>
-      <Badge variant="outline" aria-label={`Role: ${ROLE_LABELS[user.role]}`}>
-        {ROLE_LABELS[user.role]}
-      </Badge>
+      {user.status === "approved" ? (
+        <Badge variant="outline" aria-label={`Role: ${ROLE_LABELS[user.role]}`}>
+          {ROLE_LABELS[user.role]}
+        </Badge>
+      ) : (
+        <>
+          <Badge variant="outline">Waiting for approval</Badge>
+          <p className="text-sm text-muted-foreground">
+            Your request to join is in. Once a crew admin approves it, refresh this page.
+          </p>
+        </>
+      )}
       <div className="mt-2">
         <SignOutButton />
       </div>
