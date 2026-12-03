@@ -1,10 +1,16 @@
 import { relations } from "drizzle-orm";
-import { boolean, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, index, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+// Relative, not "@/lib", so drizzle-kit can load this file without tsconfig paths.
+import { ROLES, STATUSES } from "../../lib/roles";
 
 // Better Auth's core tables (https://www.better-auth.com/docs/concepts/database#core-schema).
 // Export names must stay `user`, `session`, `account` and `verification`:
 // the Drizzle adapter looks tables up by these keys.
-// Roles are not stored here yet; they come from env email lists (SRS 6.4).
+// `role` and `status` are ours (SRS 6.4). auth.ts declares them to Better Auth
+// as additionalFields with input: false, so a client can't set them at sign-up.
+
+export const userRole = pgEnum("user_role", ROLES);
+export const userStatus = pgEnum("user_status", STATUSES);
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -12,6 +18,8 @@ export const user = pgTable("user", {
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
+  role: userRole("role").notNull().default("member"),
+  status: userStatus("status").notNull().default("pending"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at")
     .notNull()

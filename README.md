@@ -7,10 +7,10 @@ Stack: Next.js 16 (App Router, Cache Components) · Neon Postgres · Drizzle · 
 ## Quick start
 
 ```bash
-cp .env.example .env      # fill in DATABASE_URL and the YouTube vars
+cp .env.example .env      # fill in DATABASE_URL, the YouTube vars and the sign-in vars
 npm install
 npm run db:reset          # drops every table and enum, then pushes the schema (destructive)
-npm run db:seed           # loads reference data (groups and members); safe to re-run
+npm run db:seed           # loads groups and the first admin (BOOTSTRAP_ADMIN_EMAIL); safe to re-run
 npm run dev
 ```
 
@@ -22,7 +22,7 @@ npm run dev
 
 1. In Google Cloud Console, create an OAuth client of type Web application. Add the redirect URI `http://localhost:3000/api/auth/callback/google`, plus `https://<your-domain>/api/auth/callback/google` for production.
 2. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `BETTER_AUTH_URL` and `BETTER_AUTH_SECRET` (`openssl rand -base64 32`).
-3. List who may sign in: `ADMIN_EMAILS` and `MEMBER_EMAILS`, comma-separated Google emails. Anyone on neither list is refused (SRS 6.4).
+3. Set `BOOTSTRAP_ADMIN_EMAIL` to the first admin's Google email and run `npm run db:seed`. Anyone else signs in to ask to join, and an admin approves them on `/members` (SRS 6.4, 6.5).
 
 ## Project structure
 
@@ -48,4 +48,4 @@ Imports only point down: `app → features → components, lib` and `app, featur
 4. Add UI in `src/features/<domain>/components/`.
 5. Add the route under `src/app/`.
 
-Scripts: `db:reset` (drop everything, then push the schema), `db:seed` (load reference data, safe to re-run), `db:studio`.
+Scripts: `db:reset` (drop everything, then push the schema), `db:seed` (load groups and the first admin, safe to re-run), `db:studio`.

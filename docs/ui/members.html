@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UI options: members</title>
+<!-- UI options for /members (SRS 6.5), the admin-only page where join
+     requests are approved or rejected and roles are changed, plus the two
+     /profile states it touches: the admin's "Manage members" entry and the
+     pending screen a new account sees. The profile screens keep the chosen
+     centred card from docs/ui/login.html and are the same in every option.
+     Everyone here is fictional and photos are placeholder blocks, so the page
+     makes no external requests. Stock shadcn neutral dark theme. Switch
+     screens with the Screen control.
+     Chosen 2026-12-03: C, with two changes now drawn into it. Members is the
+     left tab and opens by default, Requests is on the right. Admins reach the
+     page from a Members tab in the top nav (hidden from everyone else), so the
+     profile card has no Manage members button.
+     To record a choice, set CHOSEN below, e.g. {option:"A", date:"2026-12-03"}. -->
+<style>
+:root{--bg:#0d0d0f;--panel:#18181b;--ink:#ececec;--muted:#9a9a9a;--line:#2a2a2e;--ok:#4cc27e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:20px 16px 40px}
+.wrap{max-width:1320px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin-bottom:14px}
+h1{font-size:1.4rem;margin:0}.meta{color:var(--muted);font-size:13px}code{font:12.5px ui-monospace,Consolas,monospace;background:#ffffff10;padding:1px 6px;border-radius:4px}
+.status{margin-left:auto;font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+.status.done{border-color:var(--ok);color:var(--ok)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px;flex-wrap:wrap}
+.seg button{font:inherit;font-weight:600;color:var(--muted);background:none;border:0;border-radius:7px;padding:6px 12px;cursor:pointer}
+.seg button[aria-pressed=true]{background:#ffffff14;color:var(--ink)}
+.badge{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;color:#0d0d0f;background:var(--ok);border-radius:99px;padding:0 7px;vertical-align:1px}
+.note{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:14px}
+.note p{margin:0;color:var(--muted)}
+.stage{display:flex;justify-content:center;overflow:hidden}.frame{position:relative;flex-shrink:0}
+iframe{border:0;background:#000;border-radius:14px;box-shadow:0 0 0 1px var(--line),0 20px 60px #0008;transform-origin:top left;display:block}
+.dims{color:var(--muted);font-size:12px;text-align:center;margin-top:8px}
+</style></head><body><div class="wrap">
+<header><h1>Members</h1><span class="meta">Route <code>/members</code> (admins only) · join requests and roles</span><span class="status" id="status"></span></header>
+<div class="bar">
+<div class="seg" id="tabs" role="group" aria-label="Option"></div>
+<div class="seg" id="screens" role="group" aria-label="Screen"><button data-s="requests">Members: with requests</button><button data-s="empty">Members: no requests</button><button data-s="admin">Profile: admin</button><button data-s="pending">Profile: pending</button></div>
+<div class="seg" id="sizes" role="group" aria-label="Viewport"><button data-w="390" data-h="844">Phone</button><button data-w="1280" data-h="800">Desktop</button></div>
+</div>
+<div class="note" id="note"></div>
+<div class="stage" id="stage"><div class="frame" id="frame"><iframe id="view" title="Option preview" sandbox="allow-scripts"></iframe></div></div>
+<div class="dims" id="dims"></div>
+</div>
+
+<script type="text/plain" id="app-css">
+:root{--background:oklch(.145 0 0);--foreground:oklch(.985 0 0);--card:oklch(.205 0 0);--muted:oklch(.269 0 0);--muted-foreground:oklch(.708 0 0);--border:oklch(1 0 0/10%);--input:oklch(1 0 0/15%);--primary:oklch(.922 0 0);--primary-foreground:oklch(.205 0 0);--destructive:oklch(.704 .191 22.216)}
+*{box-sizing:border-box}html{color-scheme:dark}
+body{margin:0;background:var(--background);color:var(--foreground);font:14px/1.5 Inter,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh;display:flex;flex-direction:column}
+h1,h2,h3,p,ul,dl,dd{margin:0}ul{padding:0;list-style:none}a{color:inherit;text-decoration:none}button,select{font:inherit;color:inherit}
+.nav{display:flex;align-items:center;gap:4px;padding:10px 16px;border-bottom:1px solid var(--border)}
+.logo{width:30px;height:30px;border-radius:50%;background:var(--muted);margin-right:10px;flex-shrink:0}
+.nav a{padding:10px 12px;border-radius:8px;color:var(--muted-foreground);font-weight:500;min-height:44px;display:flex;align-items:center}
+.nav a[aria-current]{color:var(--foreground);background:var(--muted)}
+.page{max-width:1152px;width:100%;margin:0 auto;padding:24px 16px;display:flex;flex-direction:column;gap:16px}
+.title{font-size:24px;font-weight:700;letter-spacing:-.01em}
+.h2{font-size:16px;font-weight:600}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px}
+.mf{color:var(--muted-foreground)}.sm{font-size:13px}.xs{font-size:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--input);background:transparent;font-weight:500;cursor:pointer;white-space:nowrap}
+.btn.primary{background:var(--primary);color:var(--primary-foreground);border-color:transparent}
+.btn.danger{color:var(--destructive)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:13px}
+.av{border-radius:50%;background:oklch(.32 0 0);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-weight:600;color:var(--muted-foreground)}
+.pill{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:99px;border:1px solid var(--input);font-size:12px;font-weight:600;white-space:nowrap}
+.count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--primary);color:var(--primary-foreground);font-size:11px;font-weight:700}
+.sel{min-height:36px;border-radius:10px;border:1px solid var(--input);background:var(--background);padding:0 10px}
+.who{display:flex;align-items:center;gap:12px;min-width:0}.who>div{min-width:0}
+.who p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list>li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 12px;padding:12px 16px;border-bottom:1px solid var(--border)}
+.list>li:last-child{border-bottom:0}
+.acts{display:flex;gap:8px;flex-shrink:0}
+.empty{padding:16px;text-align:center}
+.center{flex:1;display:flex;align-items:center;justify-content:center;padding:24px 16px}
+.seg2{display:inline-flex;border:1px solid var(--input);border-radius:10px;padding:2px;gap:2px}
+.seg2 span{padding:5px 10px;border-radius:8px;font-size:12px;font-weight:600;color:var(--muted-foreground);cursor:pointer}
+.seg2 span.on{background:var(--muted);color:var(--foreground)}
+/* B */
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;font-weight:600;color:var(--muted-foreground);text-align:left;padding:10px 16px;border-bottom:1px solid var(--border)}
+td{padding:10px 16px;border-bottom:1px solid var(--border);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+@media(max-width:700px){thead{display:none}table,tbody,tr,td{display:block}tr{padding:10px 0;border-bottom:1px solid var(--border)}tr:last-child{border-bottom:0}td{border:0;padding:4px 16px}td.hide-sm{display:none}}
+/* C */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border)}
+.tabs span{padding:10px 14px;font-weight:600;color:var(--muted-foreground);border-bottom:2px solid transparent;display:flex;gap:8px;align-items:center;cursor:pointer}
+.tabs span.on{color:var(--foreground);border-color:var(--foreground)}
+/* D */
+.group h2{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted-foreground);padding:0 4px 6px}
+.group ul{background:var(--card);border:1px solid var(--border);border-radius:12px}
+.group li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:8px 14px;border-bottom:1px solid var(--border)}
+.group li:last-child{border-bottom:0}
+.chev{color:var(--muted-foreground);font-size:18px}
+.sheet{border-top:1px solid var(--border);padding:12px 14px;display:flex;flex-direction:column;gap:10px;background:oklch(.18 0 0);border-radius:0 0 12px 12px}
+/* E */
+.cols{display:grid;gap:16px}
+@media(min-width:900px){.cols{grid-template-columns:340px 1fr;align-items:start}}
+.grid{display:grid;gap:12px;grid-template-columns:1fr}
+@media(min-width:560px){.grid{grid-template-columns:1fr 1fr}}
+@media(min-width:1100px){.grid{grid-template-columns:1fr 1fr 1fr}}
+.mcard{padding:14px;display:flex;flex-direction:column;gap:12px}
+.req{padding:14px;display:flex;flex-direction:column;gap:12px;border-bottom:1px solid var(--border)}
+.req:last-child{border-bottom:0}
+</script>
+
+<script type="text/plain" id="app-js">
+const ME="Mei Tan";
+const REQ=[
+  {n:"Arjun Rao",e:"arjun.rao@example.com",d:"2 Dec"},
+  {n:"Sofia Reyes",e:"sofia.reyes@example.com",d:"3 Dec"},
+];
+const MEM=[
+  {n:"Daniel Lim",e:"daniel.lim@example.com",r:"member",d:"14 Oct"},
+  {n:"Ethan Chua",e:"ethan.chua@example.com",r:"member",d:"20 Oct"},
+  {n:"Hana Kim",e:"hana.kim@example.com",r:"admin",d:"12 Sep"},
+  {n:"Lucas Ong",e:"lucas.ong@example.com",r:"member",d:"3 Nov"},
+  {n:"Mei Tan",e:"mei.tan@example.com",r:"admin",d:"1 Sep"},
+  {n:"Priya Nair",e:"priya.nair@example.com",r:"member",d:"18 Nov"},
+];
+const ROLE={admin:"Admin",member:"Member"};
+// cur: "members", "profile", or anything else for none. admin shows the Members tab.
+const nav=(cur,admin)=>'<nav class="nav"><span class="logo" aria-hidden="true"></span><a href="#">Dashboard</a><a href="#">Groups</a>'+(admin?'<a href="#"'+(cur==="members"?' aria-current="page"':'')+'>Members</a>':'')+'<a href="#"'+(cur==="profile"?' aria-current="page"':'')+'>Profile</a></nav>';
+const av=(n,px)=>'<div class="av" style="width:'+px+'px;height:'+px+'px;font-size:'+Math.round(px*.4)+'px" role="img" aria-label="">'+n[0]+'</div>';
+const who=(m,px)=>'<div class="who">'+av(m.n,px||40)+'<div><p style="font-weight:600">'+m.n+(m.n===ME?' <span class="mf sm" style="font-weight:400">(you)</span>':'')+'</p><p class="mf sm">'+m.e+'</p></div></div>';
+const sel=(r)=>'<select class="sel" aria-label="Role"><option'+(r==="member"?' selected':'')+'>Member</option><option'+(r==="admin"?' selected':'')+'>Admin</option></select>';
+const tog=(r)=>'<div class="seg2" role="group" aria-label="Role"><span class="'+(r==="member"?'on':'')+'">Member</span><span class="'+(r==="admin"?'on':'')+'">Admin</span></div>';
+const reqs=()=>SCREEN==="empty"?[]:REQ;
+const noReq='<p class="mf sm empty">No requests right now. New sign-ins show up here.</p>';
+const approve='<button class="btn sm primary">Approve</button>';
+const reject='<button class="btn sm danger">Reject</button>';
+
+function profile(s){
+  if(s==="admin") return nav("profile",true)+'<div class="center"><div class="card" style="max-width:380px;width:100%;padding:24px;display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center">'+av(ME,80)+'<h1 style="font-size:20px;font-weight:700">'+ME+'</h1><p class="mf sm">mei.tan@example.com</p><span class="pill">Admin</span><div style="margin-top:8px"><button class="btn">Sign out</button></div></div></div>';
+  return nav("profile",false)+'<div class="center"><div class="card" style="max-width:380px;width:100%;padding:24px;display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center">'+av("Arjun",80)+'<h1 style="font-size:20px;font-weight:700">Arjun Rao</h1><p class="mf sm">arjun.rao@example.com</p><span class="pill">Waiting for approval</span><p class="mf sm">Your request to join is in. A crew admin will approve it soon, then sign in again or refresh this page.</p><div style="margin-top:8px"><button class="btn">Sign out</button></div></div></div>';
+}
+
+function A(){
+  const r=reqs();
+  return nav("members",true)+'<div class="page" style="max-width:760px"><h1 class="title">Members</h1>'+
+  '<section style="display:flex;flex-direction:column;gap:8px"><h2 class="h2">Requests'+(r.length?' <span class="count">'+r.length+'</span>':'')+'</h2><div class="card">'+(r.length?'<ul class="list">'+r.map(m=>'<li>'+who(m)+'<div class="acts">'+reject+approve+'</div></li>').join('')+'</ul>':noReq)+'</div></section>'+
+  '<section style="display:flex;flex-direction:column;gap:8px"><h2 class="h2">Members <span class="mf sm" style="font-weight:400">'+MEM.length+'</span></h2><div class="card"><ul class="list">'+MEM.map(m=>'<li>'+who(m)+sel(m.r)+'</li>').join('')+'</ul></div></section></div>';
+}
+function B(){
+  const r=reqs();
+  const rt=r.length?'<table><thead><tr><th>Name</th><th>Email</th><th>Requested</th><th></th></tr></thead><tbody>'+r.map(m=>'<tr><td style="font-weight:600">'+m.n+'</td><td class="mf">'+m.e+'</td><td class="mf hide-sm">'+m.d+'</td><td style="text-align:right"><div class="acts" style="justify-content:flex-end">'+reject+approve+'</div></td></tr>').join('')+'</tbody></table>':noReq;
+  const mt='<table><thead><tr><th>Name</th><th>Email</th><th>Joined</th><th>Role</th></tr></thead><tbody>'+MEM.map(m=>'<tr><td style="font-weight:600">'+m.n+(m.n===ME?' <span class="mf sm" style="font-weight:400">(you)</span>':'')+'</td><td class="mf">'+m.e+'</td><td class="mf hide-sm">'+m.d+'</td><td>'+sel(m.r)+'</td></tr>').join('')+'</tbody></table>';
+  return nav("members",true)+'<div class="page"><h1 class="title">Members</h1><h2 class="h2">Requests</h2><div class="card">'+rt+'</div><h2 class="h2">Crew</h2><div class="card">'+mt+'</div></div>';
+}
+// Tabs switch in place inside the preview.
+function C(){
+  const r=reqs();
+  const showReq=window.TAB==="requests";
+  const body=showReq?(r.length?'<ul class="list">'+r.map(m=>'<li>'+who(m)+'<div class="acts">'+reject+approve+'</div></li>').join('')+'</ul>':noReq):'<ul class="list">'+MEM.map(m=>'<li>'+who(m)+tog(m.r)+'</li>').join('')+'</ul>';
+  return nav("members",true)+'<div class="page" style="max-width:760px"><h1 class="title">Members</h1><div class="tabs"><span onclick="TAB=\'members\';draw()" class="'+(showReq?'':'on')+'">Members <span class="mf sm">'+MEM.length+'</span></span><span onclick="TAB=\'requests\';draw()" class="'+(showReq?'on':'')+'">Requests'+(r.length?' <span class="count">'+r.length+'</span>':'')+'</span></div><div class="card">'+body+'</div><p class="mf xs">Opens on Members. Tap Requests to approve new sign-ins.</p></div>';
+}
+function D(){
+  const r=reqs();
+  const open=MEM[1];
+  const reqList=r.length?'<ul>'+r.map(m=>'<li>'+who(m,36)+'<div class="acts">'+reject+approve+'</div></li>').join('')+'</ul>':'<ul><li class="mf sm">No requests</li></ul>';
+  const memList='<ul>'+MEM.map(m=>m===open?'<li style="border-bottom:0">'+who(m,36)+'<span class="chev">v</span></li><div class="sheet"><p class="mf sm">Joined '+m.d+'</p><div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><span>Role</span>'+tog(m.r)+'</div></div>':'<li>'+who(m,36)+'<span style="display:flex;align-items:center;gap:8px"><span class="pill">'+ROLE[m.r]+'</span><span class="chev">&gt;</span></span></li>').join('')+'</ul>';
+  return nav("members",true)+'<div class="page" style="max-width:560px"><h1 class="title">Members</h1><section class="group"><h2>Waiting for approval</h2>'+reqList+'</section><section class="group"><h2>Crew · '+MEM.length+'</h2>'+memList+'</section><p class="mf xs">Tap a member to see details and change their role.</p></div>';
+}
+function E(){
+  const r=reqs();
+  const left='<div class="card"><div style="padding:14px 14px 0"><h2 class="h2">Requests'+(r.length?' <span class="count">'+r.length+'</span>':'')+'</h2></div>'+(r.length?r.map(m=>'<div class="req">'+who(m)+'<p class="mf xs">Requested '+m.d+'</p><div class="acts">'+reject+approve+'</div></div>').join(''):noReq)+'</div>';
+  const right='<div style="display:flex;flex-direction:column;gap:10px"><h2 class="h2">Crew <span class="mf sm" style="font-weight:400">'+MEM.filter(m=>m.r==="admin").length+' admins, '+MEM.filter(m=>m.r==="member").length+' members</span></h2><div class="grid">'+MEM.map(m=>'<div class="card mcard">'+who(m)+'<div style="display:flex;justify-content:space-between;align-items:center"><span class="mf xs">Joined '+m.d+'</span>'+tog(m.r)+'</div></div>').join('')+'</div></div>';
+  return nav("members",true)+'<div class="page"><h1 class="title">Members</h1><div class="cols">'+left+right+'</div></div>';
+}
+window.TAB="members";
+function draw(){document.body.innerHTML=(SCREEN==="admin"||SCREEN==="pending")?profile(SCREEN):({A,B,C,D,E})[OPT]();}
+draw();
+</script>
+
+<script>
+const CHOSEN = { option: "C", date: "2026-12-03" };
+const OPTIONS = [
+  { key: "A", name: "Two stacked lists", note: "One narrow column: Requests first, each with Reject and Approve, then Members with a role dropdown on each row. Requests stay at the top so they're seen first. Same layout at both widths." },
+  { key: "B", name: "Tables", note: "Requests and Crew as tables with name, email, date and role columns on desktop. On phones each row collapses to stacked text. Densest view and easiest to scan by email." },
+  { key: "C", name: "Tabs", note: "Members and Requests on two tabs. Members is on the left and opens by default; Requests shows a count when any are waiting. Roles use a Member / Admin toggle. Admins open the page from a Members tab in the top nav. Click the tabs to switch." },
+  { key: "D", name: "Settings list", note: "Grouped list in the style of the D profile option. Requests have inline buttons; members show a role pill and open a small panel to change role. Fewest controls on screen at once." },
+  { key: "E", name: "Inbox and grid", note: "On desktop, requests sit in a left column and the crew fills a grid of cards, each with a Member / Admin toggle and join date. On phones the requests come first, then the cards." },
+];
+const $ = (id) => document.getElementById(id);
+let cur = "A", screen = "requests", size = { w: 390, h: 844 };
+try { const s = JSON.parse(localStorage.getItem("ui-opt-size") || "null"); if (s) size = s; } catch (e) {}
+const [hOpt, hSize] = location.hash.slice(1).split("/");
+if (OPTIONS.some((o) => o.key === hOpt)) cur = hOpt;
+if (hSize === "desktop") size = { w: 1280, h: 800 }; else if (hSize === "phone") size = { w: 390, h: 844 };
+$("status").textContent = CHOSEN ? "Chosen: " + CHOSEN.option + " · " + CHOSEN.date : "Not chosen yet";
+if (CHOSEN) $("status").classList.add("done");
+OPTIONS.forEach((o) => {
+  const b = document.createElement("button");
+  b.dataset.k = o.key;
+  b.innerHTML = o.key + " · " + o.name + (CHOSEN && CHOSEN.option === o.key ? '<span class="badge">Chosen</span>' : "");
+  b.onclick = () => { cur = o.key; render(); };
+  $("tabs").appendChild(b);
+});
+document.querySelectorAll("#screens button").forEach((b) => b.onclick = () => { screen = b.dataset.s; render(); });
+document.querySelectorAll("#sizes button").forEach((b) => b.onclick = () => {
+  size = { w: +b.dataset.w, h: +b.dataset.h };
+  try { localStorage.setItem("ui-opt-size", JSON.stringify(size)); } catch (e) {}
+  render();
+});
+function fit() {
+  const s = Math.min(1, $("stage").clientWidth / size.w), f = $("view");
+  f.style.width = size.w + "px"; f.style.height = size.h + "px"; f.style.transform = "scale(" + s + ")";
+  $("frame").style.width = size.w * s + "px"; $("frame").style.height = size.h * s + "px";
+  $("dims").textContent = size.w + " x " + size.h + (s < 1 ? " (shown at " + Math.round(s * 100) + "%)" : "");
+}
+function render() {
+  const o = OPTIONS.find((x) => x.key === cur);
+  document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.k === cur));
+  document.querySelectorAll("#screens button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.s === screen));
+  document.querySelectorAll("#sizes button").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.w === size.w));
+  $("note").innerHTML = "<p><b>" + o.key + " · " + o.name + ".</b> " + o.note + "</p>";
+  $("view").srcdoc = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
+    $("app-css").textContent + '</style></head><body><script>const OPT="' + cur + '",SCREEN="' + screen + '";' +
+    $("app-js").textContent + "<\/script></body></html>";
+  fit();
+}
+addEventListener("resize", fit);
+render();
+</script></body></html>
