@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 2.11 · **Date:** 2026-12-03 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 2.12 · **Date:** 2026-12-03 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v2.12:** Admins can't change their own role (section 6.5). Their own row on `/members` shows a role badge instead of the toggle, and `setRole` refuses it.
 > - **v2.11:** Roles moved from env email lists into the `user` table (section 6.4). Anyone can sign in with Google to ask to join and starts as a pending member. New admin-only `/members` page to approve or reject requests and change roles (section 6.5), reached from a Members tab in the top bar that only admins see. UI option C chosen in `docs/ui/members.html`. `db:seed` creates the first admin from `BOOTSTRAP_ADMIN_EMAIL`; `ADMIN_EMAILS` and `MEMBER_EMAILS` are gone.
 > - **v2.10:** Sign-in moved onto `/profile` (section 6.4): signed out, it shows the sign-in card, so the Profile tab stays marked. `/login` is gone and redirects to `/profile`.
 > - **v2.9:** Added Google sign-in with Better Auth and two roles, admin and member, set by email lists in env vars (section 6.4). New `/login` and `/profile` pages, UI option A chosen in `docs/ui/login.html`. The dashboard and groups pages stay public for now.
@@ -244,13 +245,13 @@ Admins approve people who ask to join and decide who else is an admin.
 
 **Page:** `/members`, option C in `docs/ui/members.html`. Admins only: `listMembers()` calls `requireAdmin()`, which sends everyone else to `/profile`. Admins reach it from a Members tab in the top bar, between Groups and Profile, which only approved admins see. The profile card has no link to it.
 
-- Two tabs. **Members** (left, open by default) lists approved users by name, each with photo, name, email and a Member / Admin toggle; the admin's own row says "(you)". **Requests** (right) lists pending users oldest first with Reject and Approve, and shows a count when any are waiting. With none: "No requests right now. New sign-ins show up here."
+- Two tabs. **Members** (left, open by default) lists approved users by name, each with photo, name, email and a Member / Admin toggle. The admin's own row says "(you)" and shows a role badge instead of the toggle. **Requests** (right) lists pending users oldest first with Reject and Approve, and shows a count when any are waiting. With none: "No requests right now. New sign-ins show up here."
 - An action that fails shows its message under that row.
 
 **Actions** (`src/server/members/actions.ts`, server actions). Each calls `requireAdmin()` itself, because server actions can be called by direct POST. Each refreshes the page with `refresh()` on success.
 
 - `approveMember(id)`: pending to approved, as a member.
 - `rejectRequest(id)`: deletes the pending user, which cascades to their sessions and accounts. They can sign in again later to send a new request.
-- `setRole(id, role)`: changes an approved user's role. In a transaction it locks every admin row (`select ... for update`) and refuses to demote the last admin: "The crew needs at least one admin. Make someone else an admin first." Locking means two admins demoting each other at once can't leave none. An admin who demotes themselves is sent to `/profile`.
+- `setRole(id, role)`: changes an approved user's role. It refuses to change the caller's own role ("You can't change your own role. Ask another admin."), so an admin steps down only when another admin demotes them. In a transaction it locks every admin row (`select ... for update`) and refuses to demote the last admin: "The crew needs at least one admin. Make someone else an admin first." Locking means two admins demoting each other at once can't leave none.
 - If the row changed since the page loaded (already approved, rejected or gone), the action returns "That account has changed since the page loaded. Refresh and try again."
 - Removing an approved member is not supported yet.
