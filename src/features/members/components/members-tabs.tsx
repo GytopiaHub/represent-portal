@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useState, useTransition } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ROLE_LABELS, ROLES, type Role } from "@/lib/roles";
 import { cn } from "@/lib/utils";
@@ -92,8 +93,18 @@ function useRowAction() {
 
 function MemberItem({ member, isViewer }: { member: MemberRow; isViewer: boolean }) {
   const { pending, error, run } = useRowAction();
+  // setRole refuses changes to your own role, so don't offer a control for it.
+  if (isViewer) {
+    return (
+      <Row member={member} isViewer error={null}>
+        <Badge variant="outline" aria-label={`Role: ${ROLE_LABELS[member.role]}`}>
+          {ROLE_LABELS[member.role]}
+        </Badge>
+      </Row>
+    );
+  }
   return (
-    <Row member={member} isViewer={isViewer} error={error}>
+    <Row member={member} error={error}>
       <div role="group" aria-label={`Role for ${member.name}`} className="flex rounded-4xl border border-border p-0.5">
         {ROLES.map((r: Role) => (
           <button

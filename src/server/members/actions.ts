@@ -2,7 +2,6 @@
 
 import { and, eq } from "drizzle-orm";
 import { refresh } from "next/cache";
-import { redirect } from "next/navigation";
 import { db, user } from "@/db";
 import { ROLES, type Role } from "@/lib/roles";
 import { requireAdmin } from "@/server/auth/session";
@@ -42,6 +41,8 @@ export async function rejectRequest(userId: string): Promise<ActionResult> {
 export async function setRole(userId: string, role: Role): Promise<ActionResult> {
   const me = await requireAdmin();
   if (!ROLES.includes(role)) return { ok: false, message: "Unknown role." };
+  // Stepping down is for another admin to decide, so nobody demotes themselves by accident.
+  if (userId === me.id) return { ok: false, message: "You can't change your own role. Ask another admin." };
 
   const result = await db.transaction(async (tx): Promise<ActionResult> => {
     // Lock every admin row so two admins demoting each other at the same time
@@ -63,9 +64,6 @@ export async function setRole(userId: string, role: Role): Promise<ActionResult>
     return rows.length === 0 ? { ok: false, message: GONE } : { ok: true };
   });
 
-  if (!result.ok) return result;
-  // Someone who just stepped down can't stay on an admin page.
-  if (userId === me.id && role === "member") redirect("/profile");
-  refresh();
+  if (result.ok) refresh();
   return result;
 }
