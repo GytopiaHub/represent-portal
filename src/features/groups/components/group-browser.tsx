@@ -48,7 +48,7 @@ export function GroupBrowser({ groups }: { groups: Group[] }) {
               <section aria-labelledby={`group-${g.slug}`}>
                 <GroupPhoto group={g} />
                 <div className="flex flex-col gap-3 p-4">
-                  <h2 id={`group-${g.slug}`} className="flex items-baseline gap-2 text-base font-semibold">
+                  <h2 id={`group-${g.slug}`} className="flex items-baseline gap-2 text-base font-extrabold">
                     <Highlight text={g.name} q={q} />
                     <span className="text-xs font-normal text-muted-foreground">{plural(g.members.length, "member")}</span>
                   </h2>
@@ -62,7 +62,7 @@ export function GroupBrowser({ groups }: { groups: Group[] }) {
                           className="size-13 rounded-full"
                           sizes="52px"
                         />
-                        <span className="text-xs leading-tight font-medium">
+                        <span className="text-xs leading-tight font-bold">
                           <Highlight text={m.name} q={q} />
                         </span>
                       </li>
@@ -76,7 +76,7 @@ export function GroupBrowser({ groups }: { groups: Group[] }) {
       )}
       <p className="text-xs text-muted-foreground">
         Photos from the{" "}
-        <a href="https://kpop.fandom.com/" className="underline underline-offset-2" target="_blank" rel="noreferrer">
+        <a href="https://kpop.fandom.com/" className="font-bold underline underline-offset-2" target="_blank" rel="noreferrer">
           K-pop Wiki
         </a>{" "}
         on Fandom.
@@ -158,7 +158,7 @@ function Highlight({ text, q }: { text: string; q: string }) {
   return (
     <>
       {text.slice(0, i)}
-      <mark className="rounded-sm bg-foreground/20 text-inherit">{text.slice(i, i + q.length)}</mark>
+      <mark className="rounded-sm bg-accent/70 text-inherit">{text.slice(i, i + q.length)}</mark>
       {text.slice(i + q.length)}
     </>
   );

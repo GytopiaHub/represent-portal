@@ -91,7 +91,7 @@ A crew portal where members run song covers (crews, recruiting, scheduling), bro
 
 - **NFR-1 Responsive:** mobile-first. Layouts must work at 360 px, 768 px and ≥1280 px. Tap targets are at least 44 px.
 - **NFR-2 Performance:** first load on 4G under 3 s (excluding a Neon cold start). Use Server Components by default. Stream with `loading.tsx` skeletons. Lazy-load heavy client libraries.
-- **NFR-3 Accessibility:** WCAG 2.1 AA contrast on the dark theme. Full keyboard navigation. Status is never conveyed by colour alone.
+- **NFR-3 Accessibility:** WCAG 2.1 AA contrast on the app theme. Full keyboard navigation. Status is never conveyed by colour alone.
 - **NFR-4 Reliability:** third-party API failures never block saving data in the app. Background work is idempotent.
 - **NFR-5 Cost:** stay within free tiers (Vercel Hobby, Neon Free).
 - **NFR-6 Maintainability:** TypeScript strict mode. The Drizzle schema is the single source of truth. ESLint.
@@ -102,9 +102,11 @@ A crew portal where members run song covers (crews, recruiting, scheduling), bro
 ## 5. UI / UX
 
 ### 5.1 Visual style
-- **Stock styles for now:** the app uses the default shadcn/ui neutral theme in dark mode only, with no custom colours, gradients or decorative utilities. The logo is the only coloured element. The visual design is a later phase, once the core app works. Tokens are in `src/app/globals.css`.
-- Typography via `next/font`: "Inter" for all text.
-- Keep the RepresENT logo as a placeholder asset (`/public/logo.svg`) that is easy to replace.
+- **Channel theme:** the look comes from the crew's YouTube logo and banner (chosen design: `docs/ui/theme.html`, option A with E's layout). Palette: channel blue `#2D84C7`, periwinkle `#E5ECFF`, mustard `#E5B36A`, plus ink navy `#12395E` for text. The page background is `#2578BC`, a touch deeper than the channel blue so small white text passes AA (4.7:1); the channel blue itself is used for chart marks. Cards are periwinkle white with ink text.
+- **Tokens** are in `src/app/globals.css`. The page tokens assume white text on blue; `.surface`, `.bg-card` and `[data-slot="card"]` switch the foreground, muted, border and ring tokens to their light-surface values, so shadcn classes read correctly on both. Mustard is for selected states, highlights and doodles, never for text on white.
+- **Typography** via `next/font`: "Gaegu" (bold) for page headings and the RepresENT wordmark, "Nunito" for everything else.
+- **Doodles** (`src/components/brand/doodle.tsx`): the hearts, sun rays and squiggle from the banner, in mustard, decorative and hidden from screen readers. Used sparingly (dashboard totals, sidebar foot, sign-in and profile cards) and never placed over text.
+- **Logo:** the channel avatar at `/public/logo.png` (circle, transparent corners), also the favicon.
 - **UI options:** before a new page or a redesign is built, it gets a self-contained `docs/ui/<page>.html` showing five options (**A** to **E**), each viewable at phone and desktop width. The chosen option is marked with a "Chosen" badge and date, and the files stay in the repo for reference.
 
 ### 5.2 Routes (App Router)
@@ -116,7 +118,7 @@ app/members/page.tsx Member management, admins only (6.5)
 app/api/auth/[...all]/route.ts  Better Auth endpoints (6.4)
 ```
 
-Every page sits under a shared top bar (`src/components/layout/site-nav.tsx`, rendered by the root layout): the logo, then a link per page, with the current page marked by `aria-current`. Add a link there when a page is added. Links only some users may see go in the `adminLinks` slot, which the root layout fills from the session behind `<Suspense>` so the rest of the bar stays in the static shell.
+Every page shares one nav (`src/components/layout/site-nav.tsx`, rendered by the root layout). On desktop it is a sticky blue sidebar with the logo, the wordmark and the links. On phones the logo and wordmark sit in a top bar, and the links move to a tab bar fixed to the bottom of the screen (padded for the home indicator). Each link has a line icon from `src/components/brand/nav-icons.tsx` and a text label, and the current page is marked by `aria-current`. Add a link (and an icon) there when a page is added. Links only some users may see go in the `adminLinks` slot, which the root layout fills from the session behind `<Suspense>` so the rest of the bar stays in the static shell.
 
 ---
 

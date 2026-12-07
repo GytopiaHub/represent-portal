@@ -1,3 +1,4 @@
+import { DoodleCluster } from "@/components/brand/doodle";
 import { Card } from "@/components/ui/card";
 import { getChannelData } from "@/server/youtube/queries";
 import { daysSince, formatCompact } from "@/lib/channel-stats";
@@ -28,24 +29,27 @@ export async function Dashboard() {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-xs text-muted-foreground">
+      <p className="text-xs font-semibold">
         {channel.title} ({channel.handle}) · Updated <LocalTime iso={fetchedAt} />
       </p>
-      <Card className="flex-row flex-wrap items-end gap-x-6 gap-y-2 px-6">
+      {/* The doodles take their own slot beside the subscriber count, so they
+          never sit over text at any width. */}
+      <section aria-label="Channel totals" className="flex flex-wrap items-end gap-x-7 gap-y-3">
         <div className="flex flex-col gap-2">
-          <p className="text-xs text-muted-foreground">Subscribers</p>
-          <p className="text-5xl leading-none font-semibold tracking-tight">
+          <p className="text-xs font-bold">Subscribers</p>
+          <p className="text-6xl leading-none font-extrabold tracking-tight md:text-7xl">
             {channel.subscribers ? channel.subscribers.toLocaleString("en") : "Hidden"}
           </p>
         </div>
-        <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
+        <DoodleCluster className="order-2 ml-auto self-center md:order-3" />
+        <p className="order-3 flex basis-full flex-wrap gap-x-5 gap-y-1 text-sm font-semibold md:order-2 md:basis-auto">
           <span>{formatCompact(channel.views)} channel views</span>
           <span>
             {covers.length.toLocaleString("en")} cover{covers.length === 1 ? "" : "s"}
           </span>
           <span>{lastCover}</span>
         </p>
-      </Card>
+      </section>
       <ChannelExplorer covers={covers} fetchedAt={fetchedAt} />
     </div>
   );

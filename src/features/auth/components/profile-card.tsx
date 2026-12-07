@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { Doodle } from "@/components/brand/doodle";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ROLE_LABELS } from "@/lib/roles";
@@ -7,7 +8,8 @@ import { SignOutButton } from "./auth-buttons";
 
 export function ProfileCard({ user }: { user: CurrentUser }) {
   return (
-    <Card className="w-full max-w-sm items-center gap-3 px-6 text-center">
+    <Card className="relative w-full max-w-sm items-center gap-3 px-6 text-center">
+      <Doodle kind="rays" className="absolute top-4 right-7 h-10 w-12 text-accent" />
       {/* Card strips top padding when an <img> is its first child, so keep the avatar wrapped. */}
       <div>
         {user.image ? (
@@ -15,25 +17,25 @@ export function ProfileCard({ user }: { user: CurrentUser }) {
           <Image
             src={user.image}
             alt=""
-            width={80}
-            height={80}
+            width={88}
+            height={88}
             unoptimized
             referrerPolicy="no-referrer"
-            className="size-20 rounded-full bg-muted object-cover"
+            className="size-22 rounded-full bg-muted object-cover"
           />
         ) : (
           <div
             aria-hidden="true"
-            className="flex size-20 items-center justify-center rounded-full bg-muted text-2xl font-semibold text-muted-foreground"
+            className="flex size-22 items-center justify-center rounded-full bg-muted text-3xl font-extrabold text-foreground"
           >
             {user.name.charAt(0).toUpperCase() || "?"}
           </div>
         )}
       </div>
-      <h1 className="text-xl font-bold tracking-tight">{user.name}</h1>
+      <h1 className="text-xl font-extrabold tracking-tight">{user.name}</h1>
       <p className="break-all text-muted-foreground">{user.email}</p>
       {user.status === "approved" ? (
-        <Badge variant="outline" aria-label={`Role: ${ROLE_LABELS[user.role]}`}>
+        <Badge className="bg-accent text-accent-foreground" aria-label={`Role: ${ROLE_LABELS[user.role]}`}>
           {ROLE_LABELS[user.role]}
         </Badge>
       ) : (
