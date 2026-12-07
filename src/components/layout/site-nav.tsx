@@ -9,9 +9,9 @@ function Wordmark({ className }: { className?: string }) {
 
 // Phone: a top bar with the logo, and the links in a tab bar fixed to the
 // bottom of the screen. Desktop: one sticky sidebar with both.
-// adminLinks sits between Groups and Profile. The layout fills it from the
+// memberLinks sits between Groups and Profile. The layout fills it from the
 // session behind <Suspense>, so the rest of the nav stays in the static shell.
-export function SiteNav({ adminLinks }: { adminLinks?: React.ReactNode }) {
+export function SiteNav({ memberLinks }: { memberLinks?: React.ReactNode }) {
   return (
     <>
       <header className="sticky top-0 z-20 border-b border-white/20 bg-background md:hidden">
@@ -39,7 +39,7 @@ export function SiteNav({ adminLinks }: { adminLinks?: React.ReactNode }) {
           <NavLink href="/groups" icon="groups">
             Groups
           </NavLink>
-          {adminLinks}
+          {memberLinks}
           <NavLink href="/profile" icon="profile">
             Profile
           </NavLink>

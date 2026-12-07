@@ -4,7 +4,7 @@ import { Gaegu, Nunito } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { SiteNav } from "@/components/layout/site-nav";
-import { AdminNavLinks } from "@/features/members/components/admin-nav-links";
+import { MemberNavLinks } from "@/components/layout/member-nav-links";
 
 const nunito = Nunito({ subsets: ["latin"], variable: "--font-sans" });
 // Hand lettering for headings and the wordmark, like the channel banner.
@@ -29,9 +29,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={cn("h-full antialiased", nunito.variable, gaegu.variable)}>
       <body className="min-h-full md:grid md:grid-cols-[15rem_minmax(0,1fr)] md:items-start">
         <SiteNav
-          adminLinks={
+          memberLinks={
             <Suspense fallback={null}>
-              <AdminNavLinks />
+              <MemberNavLinks />
             </Suspense>
           }
         />

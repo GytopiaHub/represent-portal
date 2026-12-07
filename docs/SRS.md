@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 2.12 · **Date:** 2026-12-03 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 2.13 · **Date:** 2026-12-07 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v2.13:** New `/calendar` page (section 6.6), where an approved member connects their own Google Calendar and sees the next 30 days in a month grid. The app asks for read-only calendar access only when the member presses Connect, and stores Google tokens encrypted. Adding the scope means the Google consent screen is published unverified (section 6.4). A Calendar tab shows for approved members, and the nav's `adminLinks` slot is now `memberLinks` (section 5.2). UI option D chosen in `docs/ui/calendar.html`.
 > - **v2.12:** Admins can't change their own role (section 6.5). Their own row on `/members` shows a role badge instead of the toggle, and `setRole` refuses it.
 > - **v2.11:** Roles moved from env email lists into the `user` table (section 6.4). Anyone can sign in with Google to ask to join and starts as a pending member. New admin-only `/members` page to approve or reject requests and change roles (section 6.5), reached from a Members tab in the top bar that only admins see. UI option C chosen in `docs/ui/members.html`. `db:seed` creates the first admin from `BOOTSTRAP_ADMIN_EMAIL`; `ADMIN_EMAILS` and `MEMBER_EMAILS` are gone.
 > - **v2.10:** Sign-in moved onto `/profile` (section 6.4): signed out, it shows the sign-in card, so the Profile tab stays marked. `/login` is gone and redirects to `/profile`.
@@ -115,10 +116,11 @@ app/page.tsx         Channel dashboard (6.1)
 app/groups/page.tsx  Groups (6.3)
 app/profile/page.tsx Sign in and profile (6.4)
 app/members/page.tsx Member management, admins only (6.5)
+app/calendar/page.tsx  Your Google Calendar, approved members (6.6)
 app/api/auth/[...all]/route.ts  Better Auth endpoints (6.4)
 ```
 
-Every page shares one nav (`src/components/layout/site-nav.tsx`, rendered by the root layout). On desktop it is a sticky blue sidebar with the logo, the wordmark and the links. On phones the logo and wordmark sit in a top bar, and the links move to a tab bar fixed to the bottom of the screen (padded for the home indicator). Each link has a line icon from `src/components/brand/nav-icons.tsx` and a text label, and the current page is marked by `aria-current`. Add a link (and an icon) there when a page is added. Links only some users may see go in the `adminLinks` slot, which the root layout fills from the session behind `<Suspense>` so the rest of the bar stays in the static shell.
+Every page shares one nav (`src/components/layout/site-nav.tsx`, rendered by the root layout). On desktop it is a sticky blue sidebar with the logo, the wordmark and the links. On phones the logo and wordmark sit in a top bar, and the links move to a tab bar fixed to the bottom of the screen (padded for the home indicator). Each link has a line icon from `src/components/brand/nav-icons.tsx` and a text label, and the current page is marked by `aria-current`. Add a link (and an icon) there when a page is added. Links only some users may see go in the `memberLinks` slot (`src/components/layout/member-nav-links.tsx`), which the root layout fills from the session behind `<Suspense>` so the rest of the bar stays in the static shell. It shows Calendar to approved members and Members to approved admins, between Groups and Profile.
 
 ---
 
@@ -209,14 +211,14 @@ A casual page for browsing every group in the database (6.2) and getting an over
 
 ### 6.4 Sign-in and roles
 
-Every crew member signs in with Google. Nothing else in the app needs a sign-in yet: the dashboard and groups pages stay public until a later step locks them.
+Every crew member signs in with Google. The dashboard and groups pages stay public until a later step locks them. `/calendar` (6.6) and `/members` (6.5) need an approved account.
 
 **Roles:**
 
 | Role | Who | Can do |
 |---|---|---|
 | `admin` | Crew leaders, and the app owner | Everything a member can, plus member management (6.5). |
-| `member` | Everyone else on the crew | Sign in and see their profile. |
+| `member` | Everyone else on the crew | Sign in, see their profile and connect their own calendar (6.6). |
 
 **Joining:** anyone can sign in with Google. A new account becomes a `user` row with role `member` and status `pending`, and stays pending until an admin approves it on `/members` (6.5). Pending accounts see their profile with "Waiting for approval" and nothing else: `requireUser()` treats them as signed out.
 
@@ -225,7 +227,7 @@ Every crew member signs in with Google. Nothing else in the app needs a sign-in 
 - `requireUser()` sends anyone not approved to `/profile`. `requireAdmin()` does the same for anyone who isn't an approved admin.
 - The first admin comes from `db:seed` (6.5), because the repo is public and real emails can't be committed (SEC-4).
 
-**Setup** (`src/server/auth/auth.ts`): Better Auth with the Drizzle adapter, the Google provider (scopes `openid email profile` only, so the consent screen needs no Google verification), `accountLinking.updateUserInfoOnLink` (so the seeded admin's first sign-in swaps the placeholder name for their Google name and photo) and the `nextCookies()` plugin. Endpoints are mounted at `/api/auth/*`. Sign-in and sign-out run in the browser through the Better Auth React client (`src/features/auth/auth-client.ts`).
+**Setup** (`src/server/auth/auth.ts`): Better Auth with the Drizzle adapter, the Google provider (sign-in asks for `openid email profile` only; calendar access is asked for separately, see 6.6), `account.encryptOAuthTokens` (Google tokens are encrypted with `BETTER_AUTH_SECRET`; rows saved before it was turned on stay readable), `accountLinking.updateUserInfoOnLink` (so the seeded admin's first sign-in swaps the placeholder name for their Google name and photo) and the `nextCookies()` plugin. Endpoints are mounted at `/api/auth/*`. Sign-in and sign-out run in the browser through the Better Auth React client (`src/features/auth/auth-client.ts`).
 
 **Tables** (`src/db/schema/auth.ts`): Better Auth's core tables `user`, `session`, `account` and `verification`, with snake_case columns. The export names must stay as they are, because the adapter looks tables up by them.
 
@@ -257,3 +259,36 @@ Admins approve people who ask to join and decide who else is an admin.
 - `setRole(id, role)`: changes an approved user's role. It refuses to change the caller's own role ("You can't change your own role. Ask another admin."), so an admin steps down only when another admin demotes them. In a transaction it locks every admin row (`select ... for update`) and refuses to demote the last admin: "The crew needs at least one admin. Make someone else an admin first." Locking means two admins demoting each other at once can't leave none.
 - If the row changed since the page loaded (already approved, rejected or gone), the action returns "That account has changed since the page loaded. Refresh and try again."
 - Removing an approved member is not supported yet.
+
+### 6.6 Calendar
+
+Each approved member can see their own Google Calendar in the portal. Nobody else, admins included, can see it.
+
+**Connecting:** sign-in never asks for calendar access. On `/calendar`, a member who hasn't connected sees "See your month here" and a Connect Google Calendar button. It calls Better Auth's `linkSocial` for the same Google account (`loginHint` is their email, and Better Auth refuses a different email) with:
+
+- the scope `https://www.googleapis.com/auth/calendar.events.readonly` (`CALENDAR_SCOPE` in `src/lib/calendar.ts`), which can view events and nothing else;
+- `access_type=offline` and `prompt=consent`, so Google returns a refresh token and the calendar keeps loading after the first hour.
+
+Google returns them to `/calendar`. Better Auth merges the scope into the `account` row and keeps it on later sign-ins. If Google refuses or they cancel, they land on `/calendar?error=connect` and see "Didn't connect."
+
+**Google consent screen:** calendar scopes need Google's review before an app can drop the "unverified app" warning. In Testing mode, refresh tokens expire after 7 days ([Google OAuth: refresh token expiration](https://developers.google.com/identity/protocols/oauth2#expiration)). So the consent screen is published to Production without verification: members see the unverified app warning once, when they connect, and the app is limited to 100 users ([Unverified apps](https://support.google.com/cloud/answer/7454865)), which is enough for the crew.
+
+**Reading events** (`getUpcomingEvents()` in `src/server/calendar/queries.ts`): calls `requireUser()`, checks the Google account's stored scopes, gets a valid token with `auth.api.getAccessToken` (which refreshes it when needed), then calls [events.list](https://developers.google.com/workspace/calendar/api/v3/reference/events/list) on the primary calendar from now to 30 days ahead, with repeating events expanded, in start order, at most 50 events. It returns one of:
+
+- `connected` with the events (cancelled ones dropped, blank titles shown as "(No title)");
+- `not-connected`: no calendar scope yet;
+- `reconnect`: the token can't be refreshed, Google answers 401, or the member removed access (`insufficientPermissions`). The page shows "Reconnect your calendar";
+- `error`: anything else. The page asks them to refresh in a minute. Only the HTTP status and Google's reason are logged.
+
+Events are personal data: they are fetched on every request, never cached, stored or logged.
+
+**Page:** `/calendar`, option D in `docs/ui/calendar.html`, a month grid. The heading reads "From your Google Calendar, next 30 days".
+
+- The grid opens on the current month, weeks starting on Sunday. Prev and Next move between the months the 30 days cover (one or two). Days outside the 30 days are greyed out and can't be picked.
+- Today is shaded and the selected day is mustard. On phones each day shows up to three dots. From the `md` breakpoint each day shows its first two events (time and title) and "+N more".
+- The selected day's events are listed beside the grid on wide screens and below it on narrow ones, under "Today", "Tomorrow" or the date. Each shows its time range (or "All day"), title, linking to the event in Google Calendar, and place. An empty day says "Nothing on this day."
+- If Google has more than 50 events in the window, a line says only the first 50 are shown.
+- Days and times are in the viewer's own time zone. The server renders Singapore time and the browser swaps in its own zone on hydration, like the dashboard's times.
+- A line under the grid says the calendar is read-only and private, and links to the member's Google account connections page to stop sharing. There is no Disconnect button yet: removing only the calendar scope needs a token revocation call to Google.
+
+Signed-out and pending users are sent to `/profile` (`requireUser()`).
