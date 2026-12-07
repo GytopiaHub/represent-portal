@@ -32,6 +32,11 @@ export const auth = betterAuth({
     // Google sign-in links to that row by email, and this swaps the placeholder
     // name for their Google name and photo.
     accountLinking: { updateUserInfoOnLink: true },
+    // Calendar access (SRS 6.6) stores a long-lived Google refresh token, so
+    // tokens are encrypted with BETTER_AUTH_SECRET. Rows saved before this
+    // was turned on stay readable: Better Auth only decrypts values that look
+    // encrypted.
+    encryptOAuthTokens: true,
   },
   onAPIError: { errorURL: "/profile" },
   // nextCookies must be last so it sees cookies set by earlier plugins.

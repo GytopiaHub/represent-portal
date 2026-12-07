@@ -23,6 +23,7 @@ npm run dev
 1. In Google Cloud Console, create an OAuth client of type Web application. Add the redirect URI `http://localhost:3000/api/auth/callback/google`, plus `https://<your-domain>/api/auth/callback/google` for production.
 2. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `BETTER_AUTH_URL` and `BETTER_AUTH_SECRET` (`openssl rand -base64 32`).
 3. Set `BOOTSTRAP_ADMIN_EMAIL` to the first admin's Google email and run `npm run db:seed`. Anyone else signs in to ask to join, and an admin approves them on `/members` (SRS 6.4, 6.5).
+4. For the calendar page (SRS 6.6): in the same Google Cloud project, enable the Google Calendar API. On the OAuth consent screen, add the scope `https://www.googleapis.com/auth/calendar.events.readonly` and publish the app to Production. Leave it unverified: members see a one-time warning, and in Testing mode Google expires calendar access every 7 days.
 
 ## Project structure
 

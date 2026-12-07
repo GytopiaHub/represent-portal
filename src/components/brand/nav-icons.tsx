@@ -9,6 +9,12 @@ const ICONS = {
       <circle cx="17.2" cy="15.4" r="2.9" />
     </>
   ),
+  calendar: (
+    <>
+      <rect x="3.5" y="5" width="17" height="15.5" rx="3" />
+      <path d="M3.5 10h17M8 3v4M16 3v4M8 14.5h.01M12 14.5h.01M16 14.5h.01" />
+    </>
+  ),
   members: (
     <>
       <circle cx="9" cy="8" r="3.2" />

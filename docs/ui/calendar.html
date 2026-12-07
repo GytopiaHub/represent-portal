@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UI options: calendar</title>
+<!-- UI options for /calendar (SRS 6.6), where an approved member connects
+     their own Google Calendar and sees what's coming up in the next 30 days.
+     Drawn in the channel theme (SRS 5.1): blue page, light cards, the desktop
+     sidebar and the phone tab bar. Events, places and names are fictional, and
+     "today" is Monday 7 December 2026. The page makes no external requests.
+     Switch screens with the Screen control. The Not connected and Reconnect
+     screens are the same in every option.
+     Chosen 2026-12-07: D, the month grid.
+     To record a choice, set CHOSEN below, e.g. {option:"A", date:"2026-12-07"}. -->
+<style>
+:root{--bg:#0d0d0f;--panel:#18181b;--ink:#ececec;--muted:#9a9a9a;--line:#2a2a2e;--ok:#4cc27e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:20px 16px 40px}
+.wrap{max-width:1320px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin-bottom:14px}
+h1{font-size:1.4rem;margin:0}.meta{color:var(--muted);font-size:13px}code{font:12.5px ui-monospace,Consolas,monospace;background:#ffffff10;padding:1px 6px;border-radius:4px}
+.status{margin-left:auto;font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+.status.done{border-color:var(--ok);color:var(--ok)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px;flex-wrap:wrap}
+.seg button{font:inherit;font-weight:600;color:var(--muted);background:none;border:0;border-radius:7px;padding:6px 12px;cursor:pointer}
+.seg button[aria-pressed=true]{background:#ffffff14;color:var(--ink)}
+.badge{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;color:#0d0d0f;background:var(--ok);border-radius:99px;padding:0 7px;vertical-align:1px}
+.note{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:14px}
+.note p{margin:0;color:var(--muted)}
+.stage{display:flex;justify-content:center;overflow:hidden}.frame{position:relative;flex-shrink:0}
+iframe{border:0;background:#000;border-radius:14px;box-shadow:0 0 0 1px var(--line),0 20px 60px #0008;transform-origin:top left;display:block}
+.dims{color:var(--muted);font-size:12px;text-align:center;margin-top:8px}
+</style></head><body><div class="wrap">
+<header><h1>Calendar</h1><span class="meta">Route <code>/calendar</code> (approved members) · your own Google Calendar, next 30 days</span><span class="status" id="status"></span></header>
+<div class="bar">
+<div class="seg" id="tabs" role="group" aria-label="Option"></div>
+<div class="seg" id="screens" role="group" aria-label="Screen"><button data-s="events">Connected</button><button data-s="connect">Not connected</button><button data-s="reconnect">Reconnect</button></div>
+<div class="seg" id="sizes" role="group" aria-label="Viewport"><button data-w="390" data-h="844">Phone</button><button data-w="1280" data-h="800">Desktop</button></div>
+</div>
+<div class="note" id="note"></div>
+<div class="stage" id="stage"><div class="frame" id="frame"><iframe id="view" title="Option preview" sandbox="allow-scripts"></iframe></div></div>
+<div class="dims" id="dims"></div>
+</div>
+
+<script type="text/plain" id="app-css">
+:root{--page:#2578bc;--side:#1b5f96;--ink:#12395e;--peri:#e5ecff;--card:#f4f7ff;--mustard:#e5b36a;--mf:#4a6384;--line:#d6e0f5;--primary:#1f6aa5;--shadow:#1b5f96}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:#fff;font:15px/1.45 Nunito,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh}
+h1,h2,h3,p,ul,ol{margin:0}ul,ol{padding:0;list-style:none}button{font:inherit;color:inherit;cursor:pointer}
+.hand{font-family:Gaegu,"Comic Sans MS","Segoe Print",cursive;font-weight:700}
+.top{position:sticky;top:0;display:flex;align-items:center;gap:10px;min-height:56px;padding:0 16px;border-bottom:1px solid #ffffff33;background:var(--page);z-index:2}
+.logo{width:36px;height:36px;border-radius:50%;background:var(--peri);box-shadow:0 0 0 2px #ffffff59;flex-shrink:0}
+.word{font-size:26px;line-height:1}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;gap:4px;background:var(--ink);padding:6px 8px 10px;box-shadow:0 -6px 20px #0b223b40;z-index:2}
+.tab{flex:1;min-height:54px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:700;color:#cfdaf0}
+.tab i{width:22px;height:22px;border:2px solid currentColor;border-radius:7px}
+.tab.on{background:var(--mustard);color:var(--ink)}
+.side{display:none}
+.main{padding:20px 16px 96px;max-width:860px}
+.title{font-size:40px;line-height:1;margin-bottom:6px}
+.sub{color:#fff;opacity:.9;font-size:14px;margin-bottom:16px}
+.card{background:var(--card);color:var(--ink);border-radius:18px;box-shadow:0 4px 0 var(--shadow)}
+.mf{color:var(--mf)}.sm{font-size:13px}.xs{font-size:12px}.b{font-weight:800}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;border:0;background:var(--primary);color:#fff;font-weight:800}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
+.pill{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:99px;background:var(--peri);color:var(--ink);font-size:12px;font-weight:800;white-space:nowrap}
+.pill.m{background:var(--mustard)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--primary);display:inline-block}
+.foot{color:#fff;opacity:.85;font-size:12px;margin-top:14px}
+.foot a{color:#fff;text-decoration:underline}
+.gate{padding:28px 22px;display:flex;flex-direction:column;gap:12px;align-items:flex-start;max-width:460px}
+.gate h2{font-size:28px;line-height:1}
+.err{background:#fde8e6;color:#8a1c14;border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700}
+.squig{width:110px;height:20px;stroke:var(--mustard);fill:none;stroke-width:4.5;stroke-linecap:round}
+/* A */
+.day{margin-bottom:16px}
+.dayh{display:flex;align-items:baseline;gap:8px;margin:0 4px 6px;font-weight:800}
+.dayh .hand{font-size:24px}
+.ev{display:flex;gap:14px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.ev:last-child{border-bottom:0}
+.ev .t{width:92px;flex-shrink:0;font-weight:800;font-size:14px}
+.ev .t span{display:block;font-weight:600;color:var(--mf);font-size:12px}
+.ev h3{font-size:15px;font-weight:800}
+/* B */
+.strip{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;margin-bottom:8px;scrollbar-width:none}
+.dchip{flex-shrink:0;width:54px;padding:8px 0;border-radius:16px;background:#ffffff26;color:#fff;text-align:center;font-weight:800}
+.dchip small{display:block;font-size:11px;font-weight:700;opacity:.85}
+.dchip .n{font-size:20px;line-height:1.2}
+.dchip .dots{height:8px;display:flex;justify-content:center;gap:3px;margin-top:2px}
+.dchip .dots i{width:5px;height:5px;border-radius:50%;background:#fff}
+.dchip.on{background:var(--mustard);color:var(--ink)}
+.dchip.on .dots i{background:var(--ink)}
+/* C */
+.next{padding:18px 20px;margin-bottom:16px;position:relative;overflow:hidden}
+.next .when{font-size:32px;line-height:1}
+.tl{position:relative;padding-left:22px}
+.tl:before{content:"";position:absolute;left:6px;top:6px;bottom:6px;width:3px;border-radius:3px;background:#ffffff59}
+.tli{position:relative;margin-bottom:10px}
+.tli:before{content:"";position:absolute;left:-21px;top:16px;width:11px;height:11px;border-radius:50%;background:var(--mustard);box-shadow:0 0 0 3px var(--page)}
+.tli .card{padding:12px 16px}
+.tlday{font-weight:800;margin:14px 0 6px;font-size:14px;opacity:.95}
+/* D */
+.month{padding:14px}
+.mh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.grid .wd{font-size:11px;font-weight:800;color:var(--mf);padding:4px 0}
+.cell{min-height:44px;border-radius:12px;padding:4px 2px;font-weight:800;font-size:14px;display:flex;flex-direction:column;align-items:center;gap:3px}
+.cell.out{color:#b3c2dd}
+.cell.today{background:var(--peri)}
+.cell.sel{background:var(--mustard)}
+.cell .ds{display:flex;gap:2px}
+.cell .ds i{width:5px;height:5px;border-radius:50%;background:var(--primary)}
+.cell .lab{display:none}
+/* E */
+.cols{display:grid;gap:16px}
+.today{padding:18px}
+.today h2{font-size:28px;line-height:1;margin-bottom:10px}
+.trow{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.trow .tm{font-size:22px;line-height:1;width:60px;flex-shrink:0}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl tr:last-child td{border-bottom:0}
+.tbl .dcol{font-weight:800;white-space:nowrap;width:1%}
+.tbl .tcol{white-space:nowrap;color:var(--mf);width:1%}
+.tbl .lcol{display:none}
+@media (min-width:768px){
+  body{display:grid;grid-template-columns:15rem minmax(0,1fr)}
+  .top,.tabs{display:none}
+  .side{display:flex;flex-direction:column;gap:28px;position:sticky;top:0;height:100vh;background:var(--side);padding:28px 16px}
+  .side .logo{width:76px;height:76px;box-shadow:0 0 0 4px #ffffff33}
+  .side .word{font-size:34px;color:#fff}
+  .slinks{display:flex;flex-direction:column;gap:4px}
+  .sl{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 16px;border-radius:999px;font-weight:700;color:var(--peri)}
+  .sl i{width:20px;height:20px;border:2px solid currentColor;border-radius:6px}
+  .sl.on{background:var(--peri);color:var(--ink)}
+  .main{padding:32px}
+  .title{font-size:48px}
+  .ev .t{width:120px}
+  .cols{grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:start}
+  .tbl .lcol{display:table-cell;color:var(--mf)}
+  .cell{min-height:86px;align-items:stretch;text-align:left;padding:6px}
+  .cell .ds{display:none}
+  .cell .lab{display:block;font-size:11px;font-weight:700;background:var(--peri);border-radius:6px;padding:1px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cell.sel .lab{background:#fff}
+  .dsplit{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+}
+</script>
+
+<script type="text/plain" id="app-js">
+const TODAY = new Date(2026, 11, 7);
+// d: days from today. Times are local. all: all-day. span: days an all-day event lasts.
+const EV = [
+  { d: 0, s: "09:30", e: "10:15", t: "Weekly check-in", l: "Online" },
+  { d: 0, s: "19:30", e: "22:00", t: "Practice: SEVENTEEN cover", l: "Studio 3, Bugis" },
+  { d: 1, all: true, t: "Mei's birthday" },
+  { d: 1, s: "12:30", e: "13:30", t: "Lunch with Jun", l: "Amoy Street" },
+  { d: 2, s: "20:00", e: "22:00", t: "Practice: full run", l: "Studio 3, Bugis" },
+  { d: 4, s: "18:30", e: "19:15", t: "Dentist", l: "Tanjong Pagar" },
+  { d: 5, s: "08:00", e: "13:00", t: "Filming: SEVENTEEN cover", l: "Gardens by the Bay" },
+  { d: 5, s: "15:00", e: "17:00", t: "Edit session with Hana", l: "Online" },
+  { d: 8, s: "19:30", e: "22:00", t: "Practice: new cover kickoff", l: "Studio 1, Bugis" },
+  { d: 10, s: "19:00", e: "21:00", t: "Crew dinner", l: "Lau Pa Sat" },
+  { d: 12, all: true, span: 3, t: "Family trip to Melaka" },
+  { d: 16, s: "20:00", e: "22:00", t: "Practice: blocking", l: "Studio 3, Bugis" },
+  { d: 18, s: "18:00", e: "23:00", t: "Christmas party", l: "Hana's place" },
+  { d: 22, s: "10:00", e: "12:00", t: "Busking rehearsal", l: "Orchard Road" },
+];
+const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MO = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const day = (n) => new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate() + n);
+const short = (n) => { const x = day(n); return WD[x.getDay()] + " " + x.getDate() + " " + MO[x.getMonth()]; };
+const label = (n) => (n === 0 ? "Today" : n === 1 ? "Tomorrow" : short(n));
+const h12 = (s) => { const [h, m] = s.split(":").map(Number); return (h % 12 || 12) + (m ? ":" + String(m).padStart(2, "0") : "") + (h < 12 ? "am" : "pm"); };
+const when = (e) => (e.all ? (e.span ? e.span + " days" : "All day") : h12(e.s) + " to " + h12(e.e));
+const byDay = () => { const g = {}; EV.forEach((e) => (g[e.d] = g[e.d] || []).push(e)); return Object.keys(g).map(Number).sort((a, b) => a - b).map((d) => ({ d, ev: g[d] })); };
+const squig = '<svg class="squig" viewBox="0 0 120 24" aria-hidden="true"><path d="M3 18C10 4 16 4 21 14s10 10 16 0 11-10 17 0 10 10 16 0 11-10 17 0 10 10 16 0 9-9 14-3"/></svg>';
+const LINKS = [["Dashboard", ""], ["Groups", ""], ["Calendar", "on"], ["Profile", ""]];
+
+function shell(body) {
+  return '<header class="top"><span class="logo"></span><span class="word hand">RepresENT</span></header>' +
+    '<nav class="tabs">' + LINKS.map(([n, c]) => '<span class="tab ' + c + '"><i></i>' + n + "</span>").join("") + "</nav>" +
+    '<aside class="side"><span class="logo"></span><span class="word hand">RepresENT</span><div class="slinks">' +
+    LINKS.map(([n, c]) => '<span class="sl ' + c + '"><i></i>' + n + "</span>").join("") + "</div></aside>" +
+    '<main class="main"><h1 class="title hand">Calendar</h1>' + body + "</main>";
+}
+const sub = '<p class="sub">From your Google Calendar, next 30 days</p>';
+const foot = '<p class="foot">Read-only. To stop sharing your calendar, remove RepresENT in your <a>Google account permissions</a>.</p>';
+
+function gate(kind) {
+  const re = kind === "reconnect";
+  return shell('<div class="card gate">' + squig +
+    '<h2 class="hand">' + (re ? "Reconnect your calendar" : "See your week here") + "</h2>" +
+    (re ? '<p class="err">Google stopped sharing your calendar with RepresENT.</p>' : "") +
+    '<p class="mf">' + (re ? "This happens if access was removed in your Google account. Connect again to see your events." :
+      "Connect your Google Calendar to see your practices, filming days and everything else in one place. RepresENT can only read your events, never change them, and only you can see them.") + "</p>" +
+    '<button class="btn">Connect Google Calendar</button></div>');
+}
+
+function A() {
+  return shell(sub + byDay().map(({ d, ev }) =>
+    '<section class="day"><h2 class="dayh"><span class="hand">' + label(d) + "</span>" + (d < 2 ? '<span class="sm" style="opacity:.85">' + short(d) + "</span>" : "") + "</h2>" +
+    '<ol class="card">' + ev.map((e) => '<li class="ev"><p class="t">' + (e.all ? "All day" : h12(e.s)) + (e.all ? "" : "<span>to " + h12(e.e) + "</span>") + "</p><div><h3>" + e.t + "</h3>" +
+      (e.l ? '<p class="mf sm">' + e.l + "</p>" : "") + (e.span ? '<p class="mf sm">' + e.span + " days</p>" : "") + "</div></li>").join("") + "</ol></section>").join("") + foot);
+}
+
+function B() {
+  const sel = 5, chips = [];
+  for (let n = 0; n < 14; n++) {
+    const c = EV.filter((e) => e.d === n).length;
+    chips.push('<span class="dchip' + (n === sel ? " on" : "") + '"><small>' + (n === 0 ? "Today" : WD[day(n).getDay()]) + '</small><span class="n">' + day(n).getDate() +
+      '</span><span class="dots">' + "<i></i>".repeat(Math.min(c, 3)) + "</span></span>");
+  }
+  const ev = EV.filter((e) => e.d === sel);
+  return shell(sub + '<div class="strip">' + chips.join("") + "</div>" +
+    '<h2 class="dayh"><span class="hand" style="font-size:26px">' + short(sel) + '</span><span class="sm" style="opacity:.85">' + ev.length + " events</span></h2>" +
+    '<ol class="card">' + ev.map((e) => '<li class="ev"><p class="t">' + h12(e.s) + "<span>to " + h12(e.e) + "</span></p><div><h3>" + e.t + '</h3><p class="mf sm">' + e.l + "</p></div></li>").join("") + "</ol>" +
+    '<p class="foot">Tap a day to see its events. Swipe the strip for the next two weeks.</p>' + foot);
+}
+
+function C() {
+  const n = EV[1], rest = byDay();
+  const hero = '<div class="card next"><p class="xs b mf">NEXT UP · TODAY</p><p class="when hand" style="margin:6px 0 4px">' + h12(n.s) + "</p><h2 style=\"font-size:20px;font-weight:800\">" + n.t +
+    '</h2><p class="mf sm">' + n.l + " · until " + h12(n.e) + '</p><span class="pill m" style="margin-top:10px">in 3 hours</span></div>';
+  return shell(sub + hero + '<div class="tl">' + rest.map(({ d, ev }) => '<p class="tlday">' + label(d) + "</p>" + ev.filter((e) => e !== n).map((e) =>
+    '<div class="tli"><div class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><h3 style="font-size:15px;font-weight:800">' + e.t + '</h3><span class="pill">' + when(e) + "</span></div>" +
+    (e.l ? '<p class="mf sm">' + e.l + "</p>" : "") + "</div></div>").join("")).join("") + "</div>" + foot);
+}
+
+function D() {
+  const first = new Date(2026, 11, 1), lead = first.getDay(), sel = 0, cells = [];
+  for (let i = 0; i < 35; i++) {
+    const date = new Date(2026, 11, 1 - lead + i), off = Math.round((date - TODAY) / 864e5);
+    const ev = EV.filter((e) => off >= e.d && off < e.d + (e.span || 1));
+    const cls = (date.getMonth() !== 11 ? " out" : "") + (off === sel ? " sel" : off === 0 ? " today" : "");
+    cells.push('<div class="cell' + cls + '">' + date.getDate() + '<span class="ds">' + "<i></i>".repeat(Math.min(ev.length, 3)) + "</span>" +
+      ev.slice(0, 2).map((e) => '<span class="lab">' + (e.all ? "" : h12(e.s) + " ") + e.t + "</span>").join("") + "</div>");
+  }
+  const ev = EV.filter((e) => e.d === sel);
+  const month = '<div class="card month"><div class="mh"><button class="btn ghost" style="min-height:36px;padding:0 12px">Prev</button><h2 class="hand" style="font-size:26px">December 2026</h2><button class="btn ghost" style="min-height:36px;padding:0 12px">Next</button></div>' +
+    '<div class="grid">' + WD.map((w) => '<span class="wd">' + w + "</span>").join("") + cells.join("") + "</div></div>";
+  const list = '<div><h2 class="dayh" style="margin-top:14px"><span class="hand" style="font-size:24px">Today</span><span class="sm" style="opacity:.85">' + short(sel) + "</span></h2>" +
+    '<ol class="card">' + ev.map((e) => '<li class="ev"><p class="t">' + h12(e.s) + "<span>to " + h12(e.e) + "</span></p><div><h3>" + e.t + '</h3><p class="mf sm">' + e.l + "</p></div></li>").join("") + "</ol></div>";
+  return shell(sub + '<div class="dsplit">' + month + list + "</div>" + foot);
+}
+
+function E() {
+  const t = EV.filter((e) => e.d === 0), later = EV.filter((e) => e.d > 0);
+  const today = '<div class="card today"><p class="xs b mf">' + short(0).toUpperCase() + '</p><h2 class="hand">Today</h2>' +
+    t.map((e) => '<div class="trow"><span class="tm hand">' + h12(e.s) + '</span><div><p class="b">' + e.t + '</p><p class="mf sm">' + e.l + " · until " + h12(e.e) + "</p></div></div>").join("") + "</div>";
+  const table = '<div><h2 class="hand" style="font-size:28px;margin-bottom:8px">Coming up</h2><div class="card" style="overflow:hidden"><table class="tbl"><tbody>' +
+    later.map((e, i) => "<tr><td class=\"dcol\">" + (i && later[i - 1].d === e.d ? "" : label(e.d)) + '</td><td class="tcol">' + (e.all ? "All day" : h12(e.s)) + '</td><td><span class="b">' + e.t + "</span>" +
+      (e.l ? '<br><span class="mf xs">' + e.l + "</span>" : "") + '</td><td class="lcol">' + when(e) + "</td></tr>").join("") + "</tbody></table></div></div>";
+  return shell(sub + '<div class="cols">' + today + table + "</div>" + foot);
+}
+
+document.body.innerHTML = SCREEN === "events" ? ({ A, B, C, D, E })[OPT]() : gate(SCREEN);
+</script>
+
+<script>
+const CHOSEN = { option: "D", date: "2026-12-07" };
+const OPTIONS = [
+  { key: "A", name: "Agenda by day", note: "One list grouped under day headings (Today, Tomorrow, then dates), with a card per day. Each event shows its start and end time, title and place. Same layout at both widths, and the easiest to scan on a phone." },
+  { key: "B", name: "Day strip", note: "A swipeable strip of the next 14 days, with dots for how busy each day is. Tapping a day shows only that day's events below. Fewest events on screen at once, and it shows which days are free." },
+  { key: "C", name: "Next up and timeline", note: "A large card for the next event with a countdown, then everything else on a vertical timeline with a time pill on each card. Puts the next event first, at the cost of a longer scroll." },
+  { key: "D", name: "Month grid", note: "A month view like Google Calendar. On desktop each day shows its first two events, with the selected day's list beside it. On phones days show dots and the list sits below. Best for planning around busy weeks, but the densest view." },
+  { key: "E", name: "Today and coming up", note: "Today's events in their own card with big times, and the rest of the 30 days in a compact table. Side by side on desktop, stacked on phones. Good for a quick check before practice." },
+];
+const $ = (id) => document.getElementById(id);
+let cur = "A", screen = "events", size = { w: 390, h: 844 };
+try { const s = JSON.parse(localStorage.getItem("ui-opt-size") || "null"); if (s) size = s; } catch (e) {}
+const [hOpt, hSize] = location.hash.slice(1).split("/");
+if (OPTIONS.some((o) => o.key === hOpt)) cur = hOpt;
+if (hSize === "desktop") size = { w: 1280, h: 800 }; else if (hSize === "phone") size = { w: 390, h: 844 };
+$("status").textContent = CHOSEN ? "Chosen: " + CHOSEN.option + " · " + CHOSEN.date : "Not chosen yet";
+if (CHOSEN) $("status").classList.add("done");
+OPTIONS.forEach((o) => {
+  const b = document.createElement("button");
+  b.dataset.k = o.key;
+  b.innerHTML = o.key + " · " + o.name + (CHOSEN && CHOSEN.option === o.key ? '<span class="badge">Chosen</span>' : "");
+  b.onclick = () => { cur = o.key; render(); };
+  $("tabs").appendChild(b);
+});
+document.querySelectorAll("#screens button").forEach((b) => b.onclick = () => { screen = b.dataset.s; render(); });
+document.querySelectorAll("#sizes button").forEach((b) => b.onclick = () => {
+  size = { w: +b.dataset.w, h: +b.dataset.h };
+  try { localStorage.setItem("ui-opt-size", JSON.stringify(size)); } catch (e) {}
+  render();
+});
+function fit() {
+  const s = Math.min(1, $("stage").clientWidth / size.w), f = $("view");
+  f.style.width = size.w + "px"; f.style.height = size.h + "px"; f.style.transform = "scale(" + s + ")";
+  $("frame").style.width = size.w * s + "px"; $("frame").style.height = size.h * s + "px";
+  $("dims").textContent = size.w + " x " + size.h + (s < 1 ? " (shown at " + Math.round(s * 100) + "%)" : "");
+}
+function render() {
+  const o = OPTIONS.find((x) => x.key === cur);
+  document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.k === cur));
+  document.querySelectorAll("#screens button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.s === screen));
+  document.querySelectorAll("#sizes button").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.w === size.w));
+  $("note").innerHTML = "<p><b>" + o.key + " · " + o.name + ".</b> " + o.note + "</p>";
+  $("view").srcdoc = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
+    $("app-css").textContent + '</style></head><body><script>const OPT="' + cur + '",SCREEN="' + screen + '";' +
+    $("app-js").textContent + "<\/script></body></html>";
+  fit();
+}
+addEventListener("resize", fit);
+render();
+</script></body></html>
