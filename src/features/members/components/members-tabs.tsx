@@ -14,13 +14,13 @@ type Tab = "members" | "requests";
 export function MembersTabs({ viewerId, requests, members }: MembersData) {
   const [tab, setTab] = useState<Tab>("members");
   const tabs: { id: Tab; label: string; count: React.ReactNode }[] = [
-    { id: "members", label: "Members", count: <span className="text-muted-foreground">{members.length}</span> },
+    { id: "members", label: "Members", count: <span>{members.length}</span> },
     {
       id: "requests",
       label: "Requests",
       count:
         requests.length > 0 ? (
-          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground">
+          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-xs font-bold text-accent-foreground">
             {requests.length}
           </span>
         ) : null,
@@ -40,8 +40,8 @@ export function MembersTabs({ viewerId, requests, members }: MembersData) {
             aria-controls={`panel-${t.id}`}
             onClick={() => setTab(t.id)}
             className={cn(
-              "-mb-px flex min-h-11 items-center gap-2 border-b-2 border-transparent px-3 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
-              tab === t.id && "border-foreground text-foreground",
+              "-mb-px flex min-h-11 items-center gap-2 border-b-3 border-transparent px-3 text-sm font-bold transition-colors hover:border-white/40 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none",
+              tab === t.id && "border-accent font-extrabold hover:border-accent",
             )}
           >
             {t.label}
@@ -54,7 +54,7 @@ export function MembersTabs({ viewerId, requests, members }: MembersData) {
         id={`panel-${tab}`}
         role="tabpanel"
         aria-labelledby={`tab-${tab}`}
-        className="rounded-2xl bg-card ring-1 ring-foreground/10"
+        className="rounded-2xl bg-card text-card-foreground shadow-[0_6px_0_var(--card-shadow)]"
       >
         {tab === "members" ? (
           <ul>
@@ -114,8 +114,8 @@ function MemberItem({ member, isViewer }: { member: MemberRow; isViewer: boolean
             disabled={pending || member.role === r}
             onClick={() => run(() => setRole(member.id, r))}
             className={cn(
-              "h-8 rounded-4xl px-3 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-default",
-              member.role === r && "bg-muted text-foreground",
+              "h-8 rounded-4xl px-3 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default",
+              member.role === r && "bg-primary text-primary-foreground",
               pending && "opacity-50",
             )}
           >

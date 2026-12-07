@@ -5,5 +5,9 @@ import { getCurrentUser } from "@/server/auth/session";
 export async function AdminNavLinks() {
   const user = await getCurrentUser();
   if (user?.status !== "approved" || user.role !== "admin") return null;
-  return <NavLink href="/members">Members</NavLink>;
+  return (
+    <NavLink href="/members" icon="members">
+      Members
+    </NavLink>
+  );
 }

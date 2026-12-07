@@ -8,6 +8,9 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
+  --font-hand: var(--font-hand);
+  --color-ink: var(--ink);
+  --color-card-shadow: var(--card-shadow);
   --font-mono: ui-monospace, SFMono-Regular, monospace;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -47,42 +50,65 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Stock shadcn neutral dark theme (https://ui.shadcn.com/docs/theming).
-   The app is dark only, so :root and .dark share it. Visual design comes later. */
-:root,
-.dark {
-  --radius: 0.625rem;
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+/* Channel theme, taken from the RepresENT YouTube logo and banner (SRS 5.1).
+   The page itself is blue with white text. Cards and inputs are light
+   surfaces, so .surface below swaps the text, muted, border and ring tokens
+   inside them. That keeps shadcn's text-foreground, bg-muted and border
+   classes readable on both. Small white text on the page blue is 4.7:1;
+   the channel's own #2D84C7 is only 4.0:1, so it is kept for chart marks. */
+:root {
+  --radius: 0.7rem;
+  --brand-blue: #2d84c7;
+  --periwinkle: #e5ecff;
+  --mustard: #e5b36a;
+  --ink: #12395e;
+
+  --background: #2578bc;
+  --foreground: #ffffff;
+  --muted: rgb(255 255 255 / 0.16);
+  --muted-foreground: #ffffff;
+  --border: rgb(255 255 255 / 0.3);
+  --input: rgb(255 255 255 / 0.3);
+  --ring: #ffffff;
+
+  --card: #f4f7ff;
+  --card-foreground: var(--ink);
+  --card-shadow: #1b5f96;
+  --popover: #f4f7ff;
+  --popover-foreground: var(--ink);
+  --primary: #1f6aa5;
+  --primary-foreground: #ffffff;
+  --secondary: var(--periwinkle);
+  --secondary-foreground: var(--ink);
+  --accent: var(--mustard);
+  --accent-foreground: var(--ink);
+  --destructive: #b3261e;
+  --chart-1: var(--brand-blue);
+  --chart-2: var(--mustard);
+  --chart-3: var(--ink);
+  --chart-4: #7fb5e3;
+  --chart-5: #c0793a;
+
+  /* Sidebar on desktop; the phone tab bar uses --ink. */
+  --sidebar: #1b5f96;
+  --sidebar-foreground: var(--periwinkle);
+  --sidebar-primary: var(--periwinkle);
+  --sidebar-primary-foreground: var(--ink);
+  --sidebar-accent: var(--mustard);
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: rgb(255 255 255 / 0.2);
+  --sidebar-ring: #ffffff;
+}
+
+.surface,
+.bg-card,
+[data-slot="card"] {
+  --foreground: var(--ink);
+  --muted: var(--periwinkle);
+  --muted-foreground: #4a6384;
+  --border: #d6e0f5;
+  --input: #c9d6ef;
+  --ring: #1f6aa5;
 }
 
 @layer base {
@@ -94,6 +120,6 @@
   }
   html {
     @apply font-sans;
-    color-scheme: dark;
+    color-scheme: light;
   }
 }

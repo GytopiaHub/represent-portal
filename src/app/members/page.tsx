@@ -8,8 +8,8 @@ export const metadata: Metadata = { title: "Members" };
 // Admins only: listMembers() redirects anyone else to /profile.
 export default function MembersPage() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6">
-      <h1 className="text-2xl font-bold tracking-tight">Members</h1>
+    <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6 md:px-8 md:py-8">
+      <h1 className="font-hand text-4xl leading-none md:text-5xl">Members</h1>
       <Suspense fallback={<MembersSkeleton />}>
         <Members />
       </Suspense>

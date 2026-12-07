@@ -13,9 +13,9 @@ function niceTicks(max: number) {
   return [0, step, step * 2];
 }
 
-// Server-rendered SVG: one series, so no legend. --chart-1 sits below 3:1
-// on the card, so the peak is labelled, each column has a tooltip, and the
-// table view carries every value.
+// Server-rendered SVG: one series, so no legend. The peak column is mustard,
+// which sits below 3:1 on the card, so it also carries its count as a label;
+// each column has a tooltip and the table view carries every value.
 export function CoversChart({
   months,
   title = "Covers per month",
@@ -69,11 +69,11 @@ export function CoversChart({
                 {m.count > 0 && (
                   <path
                     d={`M${x},${H - PAD_BOTTOM}V${barTop + r}q0,-${r} ${r},-${r}h${bw - 2 * r}q${r},0 ${r},${r}V${H - PAD_BOTTOM}Z`}
-                    className="fill-chart-1"
+                    className={i === peak ? "fill-chart-2" : "fill-chart-1"}
                   />
                 )}
                 {i === peak && m.count > 0 && (
-                  <text x={x + bw / 2} y={barTop - 5} textAnchor="middle" className="fill-foreground text-[11px] font-medium">
+                  <text x={x + bw / 2} y={barTop - 5} textAnchor="middle" className="fill-foreground text-[11px] font-extrabold">
                     {m.count}
                   </text>
                 )}

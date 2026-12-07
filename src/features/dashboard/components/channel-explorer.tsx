@@ -63,10 +63,10 @@ export function ChannelExplorer({ covers, fetchedAt }: { covers: Video[]; fetche
               aria-pressed={p === period}
               onClick={() => setPeriod(p)}
               className={cn(
-                "h-11 shrink-0 rounded-4xl border px-4 text-sm font-medium whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                "h-11 shrink-0 rounded-4xl border-2 px-4 text-sm font-extrabold whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring",
                 p === period
-                  ? "border-foreground bg-foreground text-background"
-                  : "border-input text-muted-foreground hover:text-foreground",
+                  ? "border-accent bg-accent text-accent-foreground"
+                  : "border-secondary text-white hover:bg-white/10",
               )}
             >
               {periodLabel(p)}
@@ -122,7 +122,7 @@ export function ChannelExplorer({ covers, fetchedAt }: { covers: Video[]; fetche
       </div>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-base font-medium">{isAll ? "All covers" : `Covers ${within(period, "")}`}</h2>
+        <h2 className="font-hand text-3xl leading-none">{isAll ? "All covers" : `Covers ${within(period, "")}`}</h2>
         <VideoList key={String(period)} videos={list} />
       </section>
     </div>

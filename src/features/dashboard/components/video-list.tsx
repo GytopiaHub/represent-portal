@@ -48,7 +48,7 @@ export function VideoList({ videos }: { videos: Video[] }) {
           aria-label="Sort covers"
           value={sort}
           onChange={(e) => setSort(e.target.value as SortKey)}
-          className="h-10 rounded-4xl border border-input bg-input/30 px-3 text-sm"
+          className="h-10 rounded-4xl border border-transparent bg-card px-3 text-sm font-bold text-card-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring"
         >
           {Object.entries(SORTS).map(([key, s]) => (
             <option key={key} value={key}>
@@ -70,7 +70,7 @@ export function VideoList({ videos }: { videos: Video[] }) {
                 href={`https://www.youtube.com/watch?v=${v.id}`}
                 target="_blank"
                 rel="noreferrer"
-                className="group flex flex-col gap-2"
+                className="group flex flex-col gap-2 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring"
               >
                 <div className="relative aspect-video overflow-hidden rounded-xl bg-muted">
                   {v.thumbnail && (
@@ -87,7 +87,7 @@ export function VideoList({ videos }: { videos: Video[] }) {
                     {formatDuration(v.durationSeconds)}
                   </span>
                 </div>
-                <p className="line-clamp-2 text-sm font-medium group-hover:underline">{v.title}</p>
+                <p className="line-clamp-2 text-sm font-bold group-hover:underline">{v.title}</p>
                 <p className="text-xs text-muted-foreground">
                   {formatDate(v.publishedAt)} · {formatCompact(v.views)} views · {formatCompact(v.likes)} likes
                 </p>
@@ -100,7 +100,7 @@ export function VideoList({ videos }: { videos: Video[] }) {
         <button
           type="button"
           onClick={() => setLimit((n) => n + PAGE)}
-          className="h-11 self-center rounded-4xl border border-input bg-input/30 px-5 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="h-11 self-center rounded-4xl bg-accent px-5 text-sm font-extrabold text-accent-foreground outline-none hover:bg-accent/85 focus-visible:ring-3 focus-visible:ring-ring"
         >
           Show more ({shown.length - limit} left)
         </button>

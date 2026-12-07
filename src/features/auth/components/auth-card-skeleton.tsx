@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 export function AuthCardSkeleton() {
   return (
     <div
-      className="flex w-full max-w-sm flex-col items-center gap-4 rounded-2xl px-6 py-6 ring-1 ring-foreground/10"
+      className="flex w-full max-w-sm flex-col items-center gap-4 rounded-2xl px-6 py-6 ring-1 ring-white/20"
       aria-busy="true"
       aria-label="Loading"
     >

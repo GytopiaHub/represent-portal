@@ -9,7 +9,7 @@ export function SignInButton() {
   const [pending, setPending] = useState(false);
   return (
     <Button
-      className="h-11 w-full"
+      className="h-11 w-full font-bold"
       disabled={pending}
       onClick={async () => {
         setPending(true);
