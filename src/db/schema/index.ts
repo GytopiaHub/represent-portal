@@ -2,3 +2,4 @@
 // re-export it here; drizzle.config.ts and src/db/index.ts read this file.
 export * from "./groups";
 export * from "./auth";
+export * from "./calendar";

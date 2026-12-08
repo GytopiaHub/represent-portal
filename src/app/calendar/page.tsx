@@ -5,13 +5,13 @@ import { CalendarSkeleton } from "@/features/calendar/components/calendar-skelet
 
 export const metadata: Metadata = { title: "Calendar" };
 
-// Approved members only: getUpcomingEvents() redirects anyone else to /profile.
+// Approved members only: getCalendar() redirects anyone else to /profile.
 export default function CalendarPage({ searchParams }: PageProps<"/calendar">) {
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-6 md:px-8 md:py-8">
       <div>
         <h1 className="font-hand text-4xl leading-none md:text-5xl">Calendar</h1>
-        <p className="mt-1 text-sm text-white/90">From your Google Calendar, next 30 days</p>
+        <p className="mt-1 text-sm text-white/90">Your busy and free time, next 30 days</p>
       </div>
       <Suspense fallback={<CalendarSkeleton />}>
         <Calendar searchParams={searchParams} />
