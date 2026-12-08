@@ -123,3 +123,12 @@
     color-scheme: light;
   }
 }
+
+/* Work hours on the calendar (SRS 6.6). Hatched, so they differ from Google's
+   solid busy blocks by pattern as well as colour (NFR-3). */
+@utility bg-work {
+  background-color: var(--periwinkle);
+  background-image: repeating-linear-gradient(135deg, #c9d6f2 0 5px, transparent 5px 10px);
+  box-shadow: inset 0 0 0 1.5px #9fb3dc;
+  color: var(--ink);
+}

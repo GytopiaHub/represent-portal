@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 2.13 · **Date:** 2026-12-07 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 2.14 · **Date:** 2026-12-09 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v2.14:** The calendar page (section 6.6) shows busy and free time only. Members pick which Google calendars count, and the app reads them with the calendar list and free/busy scopes in place of `calendar.events.readonly`, so it never sees event titles. Members can also set weekly work hours in the app, which count as busy even when Google is empty. New tables `calendar_settings`, `calendar_sources` and `work_blocks`. UI option A chosen in `docs/ui/calendar-v2.html`.
 > - **v2.13:** New `/calendar` page (section 6.6), where an approved member connects their own Google Calendar and sees the next 30 days in a month grid. The app asks for read-only calendar access only when the member presses Connect, and stores Google tokens encrypted. Adding the scope means the Google consent screen is published unverified (section 6.4). A Calendar tab shows for approved members, and the nav's `adminLinks` slot is now `memberLinks` (section 5.2). UI option D chosen in `docs/ui/calendar.html`.
 > - **v2.12:** Admins can't change their own role (section 6.5). Their own row on `/members` shows a role badge instead of the toggle, and `setRole` refuses it.
 > - **v2.11:** Roles moved from env email lists into the `user` table (section 6.4). Anyone can sign in with Google to ask to join and starts as a pending member. New admin-only `/members` page to approve or reject requests and change roles (section 6.5), reached from a Members tab in the top bar that only admins see. UI option C chosen in `docs/ui/members.html`. `db:seed` creates the first admin from `BOOTSTRAP_ADMIN_EMAIL`; `ADMIN_EMAILS` and `MEMBER_EMAILS` are gone.
@@ -116,7 +117,7 @@ app/page.tsx         Channel dashboard (6.1)
 app/groups/page.tsx  Groups (6.3)
 app/profile/page.tsx Sign in and profile (6.4)
 app/members/page.tsx Member management, admins only (6.5)
-app/calendar/page.tsx  Your Google Calendar, approved members (6.6)
+app/calendar/page.tsx  Your busy and free time, approved members (6.6)
 app/api/auth/[...all]/route.ts  Better Auth endpoints (6.4)
 ```
 
@@ -218,7 +219,7 @@ Every crew member signs in with Google. The dashboard and groups pages stay publ
 | Role | Who | Can do |
 |---|---|---|
 | `admin` | Crew leaders, and the app owner | Everything a member can, plus member management (6.5). |
-| `member` | Everyone else on the crew | Sign in, see their profile and connect their own calendar (6.6). |
+| `member` | Everyone else on the crew | Sign in, see their profile, connect their own calendar and set their work hours (6.6). |
 
 **Joining:** anyone can sign in with Google. A new account becomes a `user` row with role `member` and status `pending`, and stays pending until an admin approves it on `/members` (6.5). Pending accounts see their profile with "Waiting for approval" and nothing else: `requireUser()` treats them as signed out.
 
@@ -262,33 +263,56 @@ Admins approve people who ask to join and decide who else is an admin.
 
 ### 6.6 Calendar
 
-Each approved member can see their own Google Calendar in the portal. Nobody else, admins included, can see it.
+Each approved member sees when they're busy and free over the next 30 days. Busy time comes from the Google calendars they pick plus a weekly work schedule they set in the app. RepresENT never reads event titles or details, and nobody else, admins included, can see any of it.
 
-**Connecting:** sign-in never asks for calendar access. On `/calendar`, a member who hasn't connected sees "See your month here" and a Connect Google Calendar button. It calls Better Auth's `linkSocial` for the same Google account (`loginHint` is their email, and Better Auth refuses a different email) with:
+**Connecting:** sign-in never asks for calendar access. On `/calendar`, a member who hasn't connected sees "See when you're free" and a Connect Google Calendar button. It calls Better Auth's `linkSocial` for the same Google account (`loginHint` is their email, and Better Auth refuses a different email) with:
 
-- the scope `https://www.googleapis.com/auth/calendar.events.readonly` (`CALENDAR_SCOPE` in `src/lib/calendar.ts`), which can view events and nothing else;
-- `access_type=offline` and `prompt=consent`, so Google returns a refresh token and the calendar keeps loading after the first hour.
+- the scopes in `CALENDAR_SCOPES` (`src/lib/calendar.ts`): `https://www.googleapis.com/auth/calendar.calendarlist.readonly` ("See the list of Google calendars you're subscribed to") and `https://www.googleapis.com/auth/calendar.events.freebusy` ("See the availability on Google calendars you have access to"). `calendar.events.freebusy` is used rather than `calendar.freebusy`, which only covers the member's own calendars, so shared calendars can count too ([Calendar API scopes](https://developers.google.com/workspace/calendar/api/auth));
+- `access_type=offline` and `prompt=consent`, so Google returns a refresh token and busy times keep loading after the first hour.
 
-Google returns them to `/calendar`. Better Auth merges the scope into the `account` row and keeps it on later sign-ins. If Google refuses or they cancel, they land on `/calendar?error=connect` and see "Didn't connect."
+Google returns them to `/calendar`. Better Auth merges the scopes into the `account` row and keeps them on later sign-ins. If Google refuses or they cancel, they land on `/calendar?error=connect` and see "Didn't connect."
 
-**Google consent screen:** calendar scopes need Google's review before an app can drop the "unverified app" warning. In Testing mode, refresh tokens expire after 7 days ([Google OAuth: refresh token expiration](https://developers.google.com/identity/protocols/oauth2#expiration)). So the consent screen is published to Production without verification: members see the unverified app warning once, when they connect, and the app is limited to 100 users ([Unverified apps](https://support.google.com/cloud/answer/7454865)), which is enough for the crew.
+Members who connected before v2.14 hold only `calendar.events.readonly`. They see "Connect again to pick calendars" until they grant the new scopes. The old scope stays on their account until they remove it in Google; the app no longer uses it.
 
-**Reading events** (`getUpcomingEvents()` in `src/server/calendar/queries.ts`): calls `requireUser()`, checks the Google account's stored scopes, gets a valid token with `auth.api.getAccessToken` (which refreshes it when needed), then calls [events.list](https://developers.google.com/workspace/calendar/api/v3/reference/events/list) on the primary calendar from now to 30 days ahead, with repeating events expanded, in start order, at most 50 events. It returns one of:
+**Google consent screen:** calendar scopes need Google's review before an app can drop the "unverified app" warning. In Testing mode, refresh tokens expire after 7 days ([Google OAuth: refresh token expiration](https://developers.google.com/identity/protocols/oauth2#expiration)). So the consent screen is published to Production without verification: members see the unverified app warning once, when they connect, and the app is limited to 100 users ([Unverified apps](https://support.google.com/cloud/answer/7454865)), which is enough for the crew. Both scopes must be added to the consent screen in Google Cloud Console.
 
-- `connected` with the events (cancelled ones dropped, blank titles shown as "(No title)");
-- `not-connected`: no calendar scope yet;
+**Reading busy time** (`getCalendar()` in `src/server/calendar/queries.ts`, Google calls in `src/server/calendar/google.ts`): calls `requireUser()`, loads the member's settings, checks the Google account's stored scopes and gets a valid token with `auth.api.getAccessToken` (which refreshes it when needed). Then:
+
+1. [calendarList.list](https://developers.google.com/workspace/calendar/api/v3/reference/calendarList/list) lists the member's calendars (hidden and deleted ones left out, up to 250), primary first.
+2. The chosen calendars are the saved choice, minus any no longer in the list. Until the member saves a choice, only their primary calendar counts.
+3. One [freebusy.query](https://developers.google.com/workspace/calendar/api/v3/reference/freebusy/query) returns busy start and end times for the chosen calendars, from now to 30 days ahead. Calendars Google won't answer for are flagged in the picker ("Google didn't share its busy times").
+4. Busy times from all calendars are merged into one set of Google blocks, and the work schedule is expanded into work blocks.
+
+The Google state is one of:
+
+- `connected`, with the calendar list, the chosen IDs and any unreadable ones;
+- `not-connected`: no calendar scopes yet;
+- `upgrade`: only the pre-v2.14 scope;
 - `reconnect`: the token can't be refreshed, Google answers 401, or the member removed access (`insufficientPermissions`). The page shows "Reconnect your calendar";
-- `error`: anything else. The page asks them to refresh in a minute. Only the HTTP status and Google's reason are logged.
+- `error`: anything else. The page says Google didn't answer and asks them to refresh in a minute. Only the HTTP status and Google's reason are logged.
 
-Events are personal data: they are fetched on every request, never cached, stored or logged.
+In every state the work blocks still show (NFR-4), so a member can use the page without connecting Google.
 
-**Page:** `/calendar`, option D in `docs/ui/calendar.html`, a month grid. The heading reads "From your Google Calendar, next 30 days".
+**Work schedule:** an "I'm working" switch plus up to 10 weekly blocks, each a set of weekdays with a start and end time (for example Mon to Fri, 9am to 6pm). A block whose end is at or before its start runs past midnight into the next day, for night shifts. The switch turns the schedule off without deleting it. Times are saved with the IANA time zone of the browser that saves them, so 9am stays the member's 9am wherever the page is viewed from. `expandWork()` in `src/lib/calendar.ts` turns the schedule into busy blocks for the 30 days, using `Intl` only and handling daylight saving changes.
+
+**Saving** (`saveCalendarSettings()` in `src/server/calendar/actions.ts`): one Server Action saves the calendar choice and the work schedule together, in a transaction. It calls `requireUser()` and checks every value: calendar IDs must be in the member's own Google calendar list (at most 50, the free/busy limit), and work blocks must have at least one weekday, start and end minutes from 0 to 1439 that differ, and a valid time zone. When Google isn't connected, the stored calendar choice is left alone.
+
+**Tables** (`src/db/schema/calendar.ts`), all removed with the user:
+
+- `calendar_settings`: one row per member, with `work_enabled`, `time_zone` and `calendars_chosen`.
+- `calendar_sources`: one row per chosen Google calendar ID. The primary calendar's ID is the member's email, so these are personal data.
+- `work_blocks`: weekdays (`smallint[]`), start and end minute, and position.
+
+Events and busy times are never stored, cached or logged: they're read from Google on every visit.
+
+**Page:** `/calendar`, option A in `docs/ui/calendar-v2.html`, a month grid with a settings sheet. The heading reads "Your busy and free time, next 30 days".
 
 - The grid opens on the current month, weeks starting on Sunday. Prev and Next move between the months the 30 days cover (one or two). Days outside the 30 days are greyed out and can't be picked.
-- Today is shaded and the selected day is mustard. On phones each day shows up to three dots. From the `md` breakpoint each day shows its first two events (time and title) and "+N more".
-- The selected day's events are listed beside the grid on wide screens and below it on narrow ones, under "Today", "Tomorrow" or the date. Each shows its time range (or "All day"), title, linking to the event in Google Calendar, and place. An empty day says "Nothing on this day."
-- If Google has more than 50 events in the window, a line says only the first 50 are shown.
-- Days and times are in the viewer's own time zone. The server renders Singapore time and the browser swaps in its own zone on hydration, like the dashboard's times.
-- A line under the grid says the calendar is read-only and private, and links to the member's Google account connections page to stop sharing. There is no Disconnect button yet: removing only the calendar scope needs a token revocation call to Google.
+- Google time is solid blue and labelled "Busy"; work time is hatched and labelled "Work", so the two never differ by colour alone (NFR-3). A key under the grid names both.
+- On phones each day shows up to three small marks. From the `lg` breakpoint each day shows its first two blocks, with the kind on one line and the time under it ("Until 2 am", "From 10 pm" or "All day" for blocks that run past the day's edges), and "+N more".
+- Below `xl` the selected day sits under the grid; from `xl` it sits beside it. It lists the day's blocks with their times, then the free time between 8am and midnight in gaps of half an hour or more ("Free all day." when nothing is on).
+- A Calendars and work hours button opens the settings sheet (Base UI Dialog): a bottom sheet on phones and a side panel from `md`. It has the calendar checkboxes (with each calendar's Google colour, and "Your main calendar" or "Shared with you"), the work switch, the blocks (weekday toggles and two time inputs each), Add another time, Remove and Save. Before connecting, the calendar part says to connect first.
+- Days and times are in the viewer's own time zone. The server renders Singapore time and the browser swaps in its own zone on hydration, like the dashboard's times. Spaces in formatted times are normalised, because Node and browsers use different spaces before "am".
+- A line under the page says only the member can see it, and when connected that RepresENT sees when they're busy but never what the event is, with a link to the member's Google account connections page to stop sharing. There is no Disconnect button yet: removing only the calendar scopes needs a token revocation call to Google.
 
 Signed-out and pending users are sent to `/profile` (`requireUser()`).

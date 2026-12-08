@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UI options: calendar v2 (busy and free)</title>
+<!-- UI options for /calendar v2 (SRS 6.6): the member sees only busy and free
+     time, drawn from the Google calendars they pick plus a weekly work
+     schedule set in the app. No event titles appear anywhere.
+     Drawn in the channel theme (SRS 5.1). Work blocks are hatched and labelled
+     "Work"; Google time is solid and labelled "Busy", so the two never differ
+     by colour alone (NFR-3). Calendar names and times are fictional, and
+     "today" is Wednesday 9 December 2026. The page makes no external requests.
+     Switch screens with the Screen control. Not connected is the same in every
+     option.
+     Chosen 2026-12-09: A, the month grid with a settings sheet.
+     To record a choice, set CHOSEN below, e.g. {option:"A", date:"2026-12-09"}. -->
+<style>
+:root{--bg:#0d0d0f;--panel:#18181b;--ink:#ececec;--muted:#9a9a9a;--line:#2a2a2e;--ok:#4cc27e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:20px 16px 40px}
+.wrap{max-width:1320px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin-bottom:14px}
+h1{font-size:1.4rem;margin:0}.meta{color:var(--muted);font-size:13px}code{font:12.5px ui-monospace,Consolas,monospace;background:#ffffff10;padding:1px 6px;border-radius:4px}
+.status{margin-left:auto;font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+.status.done{border-color:var(--ok);color:var(--ok)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px;flex-wrap:wrap}
+.seg button{font:inherit;font-weight:600;color:var(--muted);background:none;border:0;border-radius:7px;padding:6px 12px;cursor:pointer}
+.seg button[aria-pressed=true]{background:#ffffff14;color:var(--ink)}
+.badge{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;color:#0d0d0f;background:var(--ok);border-radius:99px;padding:0 7px;vertical-align:1px}
+.note{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:14px}
+.note p{margin:0;color:var(--muted)}
+.stage{display:flex;justify-content:center;overflow:hidden}.frame{position:relative;flex-shrink:0}
+iframe{border:0;background:#000;border-radius:14px;box-shadow:0 0 0 1px var(--line),0 20px 60px #0008;transform-origin:top left;display:block}
+.dims{color:var(--muted);font-size:12px;text-align:center;margin-top:8px}
+</style></head><body><div class="wrap">
+<header><h1>Calendar v2</h1><span class="meta">Route <code>/calendar</code> (approved members) · busy and free time from chosen Google calendars plus a work schedule, next 30 days</span><span class="status" id="status"></span></header>
+<div class="bar">
+<div class="seg" id="tabs" role="group" aria-label="Option"></div>
+<div class="seg" id="screens" role="group" aria-label="Screen"><button data-s="busy">Busy view</button><button data-s="settings">Settings</button><button data-s="connect">Not connected</button></div>
+<div class="seg" id="sizes" role="group" aria-label="Viewport"><button data-w="390" data-h="844">Phone</button><button data-w="1280" data-h="800">Desktop</button></div>
+</div>
+<div class="note" id="note"></div>
+<div class="stage" id="stage"><div class="frame" id="frame"><iframe id="view" title="Option preview" sandbox="allow-scripts"></iframe></div></div>
+<div class="dims" id="dims"></div>
+</div>
+
+<script type="text/plain" id="app-css">
+:root{--page:#2578bc;--side:#1b5f96;--ink:#12395e;--peri:#e5ecff;--card:#f4f7ff;--mustard:#e5b36a;--mf:#4a6384;--line:#d6e0f5;--primary:#1f6aa5;--shadow:#1b5f96}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:#fff;font:15px/1.45 Nunito,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh}
+h1,h2,h3,p,ul,ol{margin:0}ul,ol{padding:0;list-style:none}button{font:inherit;color:inherit;cursor:pointer}
+.hand{font-family:Gaegu,"Comic Sans MS","Segoe Print",cursive;font-weight:700}
+.top{position:sticky;top:0;display:flex;align-items:center;gap:10px;min-height:56px;padding:0 16px;border-bottom:1px solid #ffffff33;background:var(--page);z-index:2}
+.logo{width:36px;height:36px;border-radius:50%;background:var(--peri);box-shadow:0 0 0 2px #ffffff59;flex-shrink:0}
+.word{font-size:26px;line-height:1}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;gap:4px;background:var(--ink);padding:6px 8px 10px;box-shadow:0 -6px 20px #0b223b40;z-index:4}
+.tab{flex:1;min-height:54px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:700;color:#cfdaf0}
+.tab i{width:22px;height:22px;border:2px solid currentColor;border-radius:7px}
+.tab.on{background:var(--mustard);color:var(--ink)}
+.side{display:none}
+.main{padding:20px 16px 96px;max-width:1000px;min-width:0}
+.title{font-size:40px;line-height:1;margin-bottom:6px}
+.sub{color:#fff;opacity:.9;font-size:14px;margin-bottom:16px}
+.card{background:var(--card);color:var(--ink);border-radius:18px;box-shadow:0 4px 0 var(--shadow)}
+.mf{color:var(--mf)}.sm{font-size:13px}.xs{font-size:12px}.b{font-weight:800}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;border:0;background:var(--primary);color:#fff;font-weight:800}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
+.btn.sm{min-height:36px;padding:0 14px;font-size:13px}
+.foot{color:#fff;opacity:.85;font-size:12px;margin-top:14px}
+.foot a{color:#fff;text-decoration:underline}
+.gate{padding:28px 22px;display:flex;flex-direction:column;gap:12px;align-items:flex-start;max-width:460px}
+.gate h2{font-size:28px;line-height:1}
+.squig{width:110px;height:20px;stroke:var(--mustard);fill:none;stroke-width:4.5;stroke-linecap:round}
+.dayh{display:flex;align-items:baseline;gap:8px;margin:0 4px 6px;font-weight:800}
+.dayh .hand{font-size:24px}
+/* busy marks: Google is solid blue, work is hatched, and both carry a text label */
+.k-busy{background:var(--primary);color:#fff}
+.k-work{background:repeating-linear-gradient(135deg,#c9d6f2 0 5px,#e5ecff 5px 10px);color:var(--ink);box-shadow:inset 0 0 0 1.5px #9fb3dc}
+.k-free{background:var(--mustard);color:var(--ink)}
+.chipk{display:inline-flex;align-items:center;justify-content:center;min-width:52px;flex-shrink:0;gap:5px;height:24px;padding:0 9px;border-radius:8px;font-size:12px;font-weight:800;white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:12px;font-weight:700}
+.legend .sw{display:inline-block;width:16px;height:12px;border-radius:4px;vertical-align:-1px;margin-right:4px}
+.row{display:flex;gap:12px;align-items:center;padding:11px 16px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+/* settings, shared by every option */
+.set{display:flex;flex-direction:column;gap:14px}
+.set h3{font-size:22px;line-height:1}
+.set .sec{padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.cal{display:flex;align-items:center;gap:12px;min-height:44px}
+.box{width:22px;height:22px;border-radius:6px;border:2px solid var(--ink);display:grid;place-items:center;flex-shrink:0;font-size:14px;font-weight:900}
+.box.on{background:var(--ink);color:#fff}
+.cdot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.sw2{width:46px;height:28px;border-radius:99px;background:#b9c6df;position:relative;flex-shrink:0}
+.sw2:after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0003}
+.sw2.on{background:var(--primary)}.sw2.on:after{left:21px}
+.blk{border:2px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.days{display:flex;gap:5px;flex-wrap:wrap}
+.dy{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;border:2px solid var(--line);color:var(--mf)}
+.dy.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.times{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:700}
+.tin{min-height:40px;padding:0 12px;border-radius:10px;border:2px solid var(--line);background:#fff;display:inline-flex;align-items:center;font-weight:800}
+.link{color:var(--primary);font-weight:800;background:none;border:0;padding:0;min-height:44px;text-align:left}
+/* A: month grid with a sheet */
+.month{padding:14px}
+.mh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.grid .wd{font-size:11px;font-weight:800;color:var(--mf);padding:4px 0}
+.cell{min-width:0;min-height:48px;border-radius:12px;padding:4px 2px;font-weight:800;font-size:14px;display:flex;flex-direction:column;align-items:center;gap:3px}
+.cell.out{color:#b3c2dd}
+.cell.today{background:var(--peri)}
+.cell.sel{background:var(--mustard)}
+.cell .ms{display:flex;gap:2px}
+.cell .ms i{width:9px;height:6px;border-radius:2px}
+.cell .lab{display:none}
+.dsplit{display:flex;flex-direction:column;gap:14px;min-width:0}
+.scrim{position:fixed;inset:0;background:#0b223b8c;z-index:3}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:var(--card);color:var(--ink);border-radius:22px 22px 0 0;padding:10px 16px 90px;z-index:3}
+.sheet .grab{width:44px;height:5px;border-radius:9px;background:#b9c6df;margin:0 auto 10px}
+.sheet .set{gap:0}
+.sheet .sec{padding:14px 0}
+.sheet .sec+.sec{border-top:1px solid var(--line)}
+.sheet .set>div:last-child{padding-top:6px}
+/* B: week timeline */
+.seg2{display:inline-flex;background:#ffffff26;border-radius:999px;padding:4px;gap:4px;margin-bottom:14px}
+.seg2 span{min-height:38px;padding:0 16px;border-radius:999px;display:inline-flex;align-items:center;font-weight:800;font-size:14px}
+.seg2 .on{background:#fff;color:var(--ink)}
+.strip{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+.dchip{flex-shrink:0;width:48px;padding:6px 0;border-radius:14px;background:#ffffff26;text-align:center;font-weight:800}
+.dchip small{display:block;font-size:11px;opacity:.85}
+.dchip.on{background:var(--mustard);color:var(--ink)}
+.tline{position:relative;display:grid;grid-template-columns:44px 1fr;padding:12px 12px 12px 4px}
+.hours{position:relative}
+.hours span{position:absolute;right:8px;font-size:11px;font-weight:700;color:var(--mf);transform:translateY(-50%)}
+.lane{position:relative;border-left:1px solid var(--line)}
+.lane .hl{position:absolute;left:0;right:0;border-top:1px solid var(--line)}
+.lane .bk{position:absolute;left:4px;right:4px;border-radius:8px;padding:3px 7px;font-size:11px;font-weight:800;overflow:hidden}
+.week{display:none}
+/* C: day bars */
+.sumrow{display:grid;gap:10px;margin-bottom:14px}
+.sum{padding:12px 16px;display:flex;align-items:center;gap:12px}
+.sum .grow{flex:1;min-width:0}
+.dbars .dr{display:grid;grid-template-columns:62px 1fr;gap:10px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--line)}
+.dbars .dr:last-child{border-bottom:0}
+.dbars .dl{font-weight:800;font-size:13px;line-height:1.15}
+.dbars .dl small{display:block;color:var(--mf);font-weight:700}
+.track{position:relative;height:22px;border-radius:7px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--line)}
+.track i{position:absolute;top:0;bottom:0;border-radius:6px}
+.free{display:none;font-size:12px;color:var(--mf);font-weight:700}
+.axis{display:grid;grid-template-columns:62px 1fr;gap:10px;padding:8px 14px 0}
+.axis div{display:flex;justify-content:space-between;font-size:11px;font-weight:700;color:var(--mf)}
+.dr.today{background:var(--peri)}
+/* D: free time first */
+.fday{padding:14px 16px;margin-bottom:10px}
+.fday .fh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}
+.fday .fh .hand{font-size:24px;line-height:1}
+.fpills{display:flex;flex-wrap:wrap;gap:6px}
+.fpill{min-height:34px;padding:0 12px;border-radius:999px;display:inline-flex;align-items:center;font-weight:800;font-size:14px}
+.bline{margin-top:8px;font-size:13px;color:var(--mf)}
+.dgrid{display:grid;gap:0 14px}
+.back{display:inline-flex;align-items:center;gap:6px;color:#fff;font-weight:800;margin-bottom:10px;min-height:44px}
+.step{display:flex;gap:10px;align-items:center}
+.step .n{width:28px;height:28px;border-radius:50%;background:var(--mustard);color:var(--ink);display:grid;place-items:center;font-weight:900}
+/* E: heatmap with settings rail */
+.ecols{display:grid;gap:16px}
+.heat{padding:14px;overflow-x:auto}
+.hm{display:grid;grid-template-columns:44px repeat(14,30px);gap:3px;width:max-content}
+.hm .hc{height:22px;border-radius:5px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--line)}
+.hm .hh{font-size:11px;font-weight:700;color:var(--mf);text-align:right;padding-right:6px;line-height:22px}
+.hm .dh{font-size:11px;font-weight:800;text-align:center;line-height:1.1;padding-bottom:4px}
+.hm .dh.today{background:var(--mustard);border-radius:6px}
+@media (min-width:768px){
+  body{display:grid;grid-template-columns:15rem minmax(0,1fr)}
+  .top,.tabs{display:none}
+  .side{display:flex;flex-direction:column;gap:28px;position:sticky;top:0;height:100vh;background:var(--side);padding:28px 16px}
+  .side .logo{width:76px;height:76px;box-shadow:0 0 0 4px #ffffff33}
+  .side .word{font-size:34px;color:#fff}
+  .slinks{display:flex;flex-direction:column;gap:4px}
+  .sl{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 16px;border-radius:999px;font-weight:700;color:var(--peri)}
+  .sl i{width:20px;height:20px;border:2px solid currentColor;border-radius:6px}
+  .sl.on{background:var(--peri);color:var(--ink)}
+  .main{padding:32px}
+  .title{font-size:48px}
+  .sheet{left:auto;top:0;width:420px;max-height:none;border-radius:22px 0 0 22px;padding:24px 24px 40px}
+  .sheet .grab{display:none}
+  .strip,.dayonly{display:none}
+  .week{display:grid;grid-template-columns:44px repeat(7,1fr)}
+  .week .dhd{text-align:center;font-weight:800;font-size:13px;padding-bottom:6px}
+  .week .dhd.today{color:var(--primary)}
+  .sumrow{grid-template-columns:1fr 1fr}
+  .dbars .dr{grid-template-columns:90px 1fr 190px}
+  .axis{grid-template-columns:90px 1fr 190px}
+  .free{display:block}
+  .dgrid{grid-template-columns:1fr 1fr}
+  .ecols{grid-template-columns:minmax(0,1fr) 340px;align-items:start}
+  .hm{grid-template-columns:44px repeat(30,1fr);width:100%}
+  .hm .hc{height:26px}
+  .hm .hh{line-height:26px}
+}
+@media (min-width:1024px){
+  .cell{min-height:100px;align-items:stretch;text-align:left;padding:6px;gap:4px}
+  .cell .ms{display:none}
+  .cell .lab{display:block;font-size:11px;line-height:14px;border-radius:7px;padding:3px 6px;font-weight:700;overflow-wrap:anywhere}
+  .cell .lab b{display:block;font-size:10px;font-weight:900;letter-spacing:.02em;text-transform:uppercase}
+}
+@media (min-width:1280px){
+  .dsplit{display:grid;grid-template-columns:minmax(0,1fr) 280px;align-items:start}
+}
+</script>
+
+<script type="text/plain" id="app-js">
+const TODAY = new Date(2026, 11, 9);
+// Busy time from Google: d is days from today, s and e are minutes from midnight.
+// Free/busy gives no titles, so there are none here.
+const G = [
+  { d: 0, s: 1170, e: 1320 }, { d: 1, s: 750, e: 810 }, { d: 1, s: 1200, e: 1320 },
+  { d: 2, s: 1110, e: 1155 }, { d: 3, s: 480, e: 780 }, { d: 3, s: 900, e: 1020 },
+  { d: 5, s: 1200, e: 1320 }, { d: 6, s: 1170, e: 1320 }, { d: 8, s: 1140, e: 1260 },
+  { d: 10, all: true }, { d: 11, all: true }, { d: 12, all: true },
+  { d: 14, s: 1200, e: 1320 }, { d: 16, s: 1080, e: 1380 }, { d: 20, s: 600, e: 720 },
+  { d: 23, s: 1170, e: 1320 }, { d: 27, s: 1200, e: 1320 },
+];
+// Work schedule: Mon to Fri, 9am to 6pm.
+const WORK = { days: [1, 2, 3, 4, 5], s: 540, e: 1080 };
+const CALS = [
+  { n: "Rin Lim", note: "Your main calendar", c: "#1f6aa5", on: true },
+  { n: "Pilates and gym", c: "#2e9d6a", on: true },
+  { n: "Lim family", note: "Shared with you", c: "#c0558a", on: true },
+  { n: "Holidays in Singapore", note: "Subscribed", c: "#8a7cc9", on: false },
+];
+const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WD1 = ["S", "M", "T", "W", "T", "F", "S"];
+const MO = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const day = (n) => new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate() + n);
+const short = (n) => { const x = day(n); return WD[x.getDay()] + " " + x.getDate() + " " + MO[x.getMonth()]; };
+const label = (n) => (n === 0 ? "Today" : n === 1 ? "Tomorrow" : short(n));
+const t = (m) => { if (m >= 1440) return "midnight"; const h = Math.floor(m / 60), mm = m % 60; return (h % 12 || 12) + (mm ? ":" + String(mm).padStart(2, "0") : "") + (h < 12 ? "am" : "pm"); };
+const range = (b) => (b.all ? "All day" : t(b.s) + " to " + t(b.e));
+function busy(n) {
+  const out = [], wd = day(n).getDay();
+  if (WORK.days.includes(wd)) out.push({ s: WORK.s, e: WORK.e, k: "work" });
+  G.filter((g) => g.d === n).forEach((g) => out.push(g.all ? { s: 0, e: 1440, k: "busy", all: true } : { s: g.s, e: g.e, k: "busy" }));
+  return out.sort((a, b) => a.s - b.s);
+}
+// Free windows of an hour or more between 8am and midnight (option D only).
+function free(n) {
+  const bs = busy(n), out = []; let cur = 480;
+  bs.forEach((b) => { if (b.s - cur >= 60) out.push({ s: cur, e: b.s }); cur = Math.max(cur, b.e); });
+  if (1440 - cur >= 60) out.push({ s: cur, e: 1440 });
+  return out;
+}
+const compact = (b) => { if (b.all) return "all day"; const a = t(b.s), z = t(b.e), sa = a.slice(-2); return (z.endsWith(sa) ? a.slice(0, -2) : a) + "-" + z; };
+const kname = (k) => (k === "work" ? "Work" : "Busy");
+const chip = (b) => '<span class="chipk k-' + b.k + '">' + kname(b.k) + " " + range(b) + "</span>";
+const legend = '<div class="legend"><span><span class="sw k-busy"></span>Busy (Google)</span><span><span class="sw k-work"></span>Work</span></div>';
+const squig = '<svg class="squig" viewBox="0 0 120 24" aria-hidden="true"><path d="M3 18C10 4 16 4 21 14s10 10 16 0 11-10 17 0 10 10 16 0 11-10 17 0 10 10 16 0 9-9 14-3"/></svg>';
+const LINKS = [["Dashboard", ""], ["Groups", ""], ["Calendar", "on"], ["Profile", ""]];
+const sub = '<p class="sub">Your busy and free time, next 30 days</p>';
+const foot = '<p class="foot">Only you can see this. RepresENT sees when you are busy, never what the event is. To stop sharing, remove RepresENT in your <a>Google account</a>.</p>';
+
+function shell(body, extra) {
+  return '<header class="top"><span class="logo"></span><span class="word hand">RepresENT</span></header>' +
+    '<nav class="tabs">' + LINKS.map(([n, c]) => '<span class="tab ' + c + '"><i></i>' + n + "</span>").join("") + "</nav>" +
+    '<aside class="side"><span class="logo"></span><span class="word hand">RepresENT</span><div class="slinks">' +
+    LINKS.map(([n, c]) => '<span class="sl ' + c + '"><i></i>' + n + "</span>").join("") + "</div></aside>" +
+    '<main class="main"><h1 class="title hand">Calendar</h1>' + body + "</main>" + (extra || "");
+}
+
+// Settings blocks, reused by every option. wrap: "card" puts each section in its own card.
+function calsSec() {
+  return '<div class="sec"><h3 class="hand">Calendars</h3><p class="mf sm">Busy time from the ticked calendars shows up here.</p>' +
+    CALS.map((c) => '<div class="cal"><span class="box' + (c.on ? " on" : "") + '">' + (c.on ? "&#10003;" : "") + '</span><span class="cdot" style="background:' + c.c + '"></span><div><p class="b">' + c.n + "</p>" +
+      (c.note ? '<p class="mf xs">' + c.note + "</p>" : "") + "</div></div>").join("") + "</div>";
+}
+function workSec() {
+  return '<div class="sec"><div style="display:flex;align-items:center;gap:12px"><div style="flex:1"><h3 class="hand">Work hours</h3><p class="mf sm">Counted as busy, even when your Google calendar is empty.</p></div><span class="sw2 on" role="switch" aria-checked="true" aria-label="I\'m working"></span></div>' +
+    '<div class="blk"><div class="days">' + WD1.map((d, i) => '<span class="dy' + (WORK.days.includes(i) ? " on" : "") + '">' + d + "</span>").join("") + "</div>" +
+    '<div class="times"><span class="tin">9:00 am</span>to<span class="tin">6:00 pm</span><button class="link" style="margin-left:auto">Remove</button></div></div>' +
+    '<button class="link">Add another time</button><p class="mf xs">If the end is earlier than the start, it runs past midnight. Times are in Singapore time.</p></div>';
+}
+function settings(cards) {
+  const w = (s) => (cards ? '<div class="card">' + s + "</div>" : s);
+  return '<div class="set">' + w(calsSec()) + w(workSec()) + '<div><button class="btn">Save</button></div></div>';
+}
+
+function gate() {
+  return shell('<div class="card gate">' + squig + '<h2 class="hand">See when you\'re free</h2>' +
+    '<p class="mf">Connect Google Calendar and pick which calendars count. RepresENT only sees when you\'re busy, never what the event is, and only you can see it.</p>' +
+    '<button class="btn">Connect Google Calendar</button>' +
+    '<p class="mf sm">You can still set your work hours without connecting.</p></div>');
+}
+
+// A: month grid, settings in a sheet
+function A(set) {
+  const first = new Date(2026, 11, 1), lead = first.getDay(), cells = [];
+  for (let i = 0; i < 35; i++) {
+    const date = new Date(2026, 11, 1 - lead + i), off = Math.round((date - TODAY) / 864e5);
+    const bs = off >= 0 && off < 30 ? busy(off) : [];
+    const cls = (date.getMonth() !== 11 || off < 0 ? " out" : "") + (off === 0 ? " sel" : "");
+    cells.push('<div class="cell' + cls + '">' + date.getDate() + '<span class="ms">' + bs.slice(0, 3).map((b) => '<i class="k-' + b.k + '"></i>').join("") + "</span>" +
+      bs.slice(0, 2).map((b) => '<span class="lab k-' + b.k + '" title="' + kname(b.k) + " " + range(b) + '"><b>' + kname(b.k) + "</b>" + compact(b) + "</span>").join("") + "</div>");
+  }
+  const month = '<div class="card month"><div class="mh"><button class="btn ghost sm">Prev</button><h2 class="hand" style="font-size:26px">December 2026</h2><button class="btn ghost sm">Next</button></div>' +
+    '<div class="grid">' + WD.map((w) => '<span class="wd">' + w + "</span>").join("") + cells.join("") + "</div>" +
+    '<div style="margin-top:10px">' + legend + "</div></div>";
+  const bs = busy(0);
+  const list = '<div><h2 class="dayh"><span class="hand">Today</span><span class="sm" style="opacity:.85">' + short(0) + "</span></h2>" +
+    '<ol class="card">' + bs.map((b) => '<li class="row"><span class="chipk k-' + b.k + '">' + kname(b.k) + '</span><span class="b">' + range(b) + "</span></li>").join("") +
+    '<li class="row"><span class="mf sm">Free 6pm to 7:30pm, and after 10pm</span></li></ol>' +
+    '<button class="btn ghost" style="margin-top:12px;background:#fff">Calendars and work hours</button></div>';
+  const sheet = set ? '<div class="scrim"></div><div class="sheet"><div class="grab"></div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><h2 class="hand" style="font-size:28px">Settings</h2><button class="btn ghost sm">Close</button></div>' + settings(false) + "</div>" : "";
+  return shell(sub + '<div class="dsplit">' + month + list + "</div>" + foot, sheet);
+}
+
+// B: week timeline, settings in a second tab
+function B(set) {
+  const H0 = 7, H1 = 24, PX = 30;
+  const hours = () => { let h = ""; for (let i = H0; i <= H1; i += 2) h += '<span style="top:' + (i - H0) * PX + 'px">' + (i === 24 ? "12am" : t(i * 60)) + "</span>"; return h; };
+  const lane = (n) => { let l = ""; for (let i = H0; i <= H1; i += 2) l += '<span class="hl" style="top:' + (i - H0) * PX + 'px"></span>';
+    busy(n).forEach((b) => { const s = Math.max(b.s, H0 * 60), e = Math.min(b.e, H1 * 60); if (e <= s) return;
+      l += '<span class="bk k-' + b.k + '" style="top:' + (s - H0 * 60) / 60 * PX + "px;height:" + ((e - s) / 60 * PX - 2) + 'px">' + kname(b.k) + (b.all ? " all day" : "") + "</span>"; });
+    return '<div class="lane" style="height:' + (H1 - H0) * PX + 'px">' + l + "</div>"; };
+  const tabs = '<div class="seg2"><span class="' + (set ? "" : "on") + '">Availability</span><span class="' + (set ? "on" : "") + '">Settings</span></div>';
+  if (set) return shell(sub + tabs + '<div style="max-width:520px">' + settings(true) + "</div>");
+  const strip = '<div class="strip">' + Array.from({ length: 14 }, (_, n) => '<span class="dchip' + (n === 0 ? " on" : "") + '"><small>' + (n === 0 ? "Today" : WD[day(n).getDay()]) + "</small>" + day(n).getDate() + "</span>").join("") + "</div>";
+  const phone = '<div class="dayonly">' + strip + '<div class="card"><div class="tline"><div class="hours">' + hours() + "</div>" + lane(0) + "</div></div></div>";
+  const start = -day(0).getDay();
+  let wk = '<span></span>';
+  for (let i = 0; i < 7; i++) wk += '<span class="dhd' + (start + i === 0 ? " today" : "") + '">' + WD[i] + " " + day(start + i).getDate() + "</span>";
+  wk += '<div class="hours" style="height:' + (H1 - H0) * PX + 'px">' + hours() + "</div>";
+  for (let i = 0; i < 7; i++) wk += start + i < 0 ? '<div class="lane" style="height:' + (H1 - H0) * PX + 'px;background:#eef2fa"></div>' : lane(start + i);
+  const desk = '<div class="card week" style="padding:14px 14px 14px 4px">' + '<div style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;padding:0 0 10px 14px"><h2 class="hand" style="font-size:26px">6 to 12 Dec</h2><span style="display:flex;gap:8px"><button class="btn ghost sm">Prev</button><button class="btn ghost sm">Next</button></span></div>' + wk + "</div>";
+  return shell(sub + tabs + phone + desk + '<div style="margin-top:12px;color:#fff">' + legend + "</div>" + foot);
+}
+
+// C: one bar per day, settings as summary cards on top
+function C(set) {
+  const S = 360, E = 1440, pct = (m) => ((Math.min(Math.max(m, S), E) - S) / (E - S)) * 100;
+  const sum = set ? '<div class="sumrow">' + '<div class="card">' + calsSec() + '</div><div class="card">' + workSec() + "</div></div>" + '<div style="margin:-4px 0 14px"><button class="btn" style="background:var(--ink)">Save</button></div>' :
+    '<div class="sumrow"><div class="card sum"><div class="grow"><p class="xs b mf">CALENDARS</p><p class="b">Rin Lim, Pilates and gym, Lim family</p></div><button class="btn ghost sm">Edit</button></div>' +
+    '<div class="card sum"><div class="grow"><p class="xs b mf">WORK HOURS</p><p class="b">Mon to Fri, 9am to 6pm</p></div><span class="sw2 on" role="switch" aria-checked="true" aria-label="I\'m working"></span><button class="btn ghost sm">Edit</button></div></div>';
+  const rows = Array.from({ length: 14 }, (_, n) => {
+    const bs = busy(n), fr = free(n);
+    return '<div class="dr' + (n === 0 ? " today" : "") + '"><p class="dl">' + (n < 2 ? label(n) : WD[day(n).getDay()] + " " + day(n).getDate()) + (n < 2 ? "<small>" + short(n) + "</small>" : "") + "</p>" +
+      '<div class="track" role="img" aria-label="' + bs.map((b) => kname(b.k) + " " + range(b)).join(", ") + '">' + bs.map((b) => '<i class="k-' + b.k + '" style="left:' + pct(b.s) + "%;width:" + (pct(b.e) - pct(b.s)) + '%"></i>').join("") + "</div>" +
+      '<p class="free">' + (fr.length ? "Free " + fr.map((f) => t(f.s) + " to " + t(f.e)).join(", ") : "No free time") + "</p></div>";
+  }).join("");
+  const axis = '<div class="axis"><span></span><div><span>6am</span><span>noon</span><span>6pm</span><span>12am</span></div></div>';
+  return shell(sub + sum + '<div class="card dbars" style="overflow:hidden">' + axis + rows + '<div style="padding:10px 14px">' + legend + '</div></div><p class="foot">Showing 14 days. <a>Show all 30</a></p>' + foot);
+}
+
+// D: free time first, settings on their own page
+function D(set) {
+  if (set) return shell('<p class="back">&larr; Back to calendar</p>' +
+    '<div class="set" style="max-width:560px"><div class="card"><div class="sec" style="padding-bottom:0"><div class="step"><span class="n">1</span><p class="b">Pick the calendars that make you busy</p></div></div>' + calsSec() + "</div>" +
+    '<div class="card"><div class="sec" style="padding-bottom:0"><div class="step"><span class="n">2</span><p class="b">Add your work hours</p></div></div>' + workSec() + '</div><div><button class="btn" style="background:var(--ink)">Save</button></div></div>');
+  const cards = Array.from({ length: 8 }, (_, n) => {
+    const fr = free(n), bs = busy(n);
+    return '<div class="card fday"><div class="fh"><span class="hand">' + label(n) + '</span><span class="mf sm b">' + (n < 2 ? short(n) : "") + "</span></div>" +
+      '<div class="fpills">' + (fr.length ? fr.map((f) => '<span class="fpill k-free">Free ' + t(f.s) + " to " + t(f.e) + "</span>").join("") : '<span class="mf b">No free time</span>') + "</div>" +
+      '<p class="bline">' + bs.map((b) => kname(b.k) + " " + range(b)).join(" · ") + "</p></div>";
+  }).join("");
+  return shell('<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">' + sub + '<button class="btn ghost sm" style="background:#fff;flex-shrink:0">Settings</button></div>' +
+    '<p class="sm" style="margin:-8px 0 14px;opacity:.9">Free time counts from 8am to midnight, in gaps of an hour or more.</p>' +
+    '<div class="dgrid">' + cards + '</div><p class="foot"><a>Show more days</a></p>' + foot);
+}
+
+// E: heatmap of hours by day, settings always beside it
+function E(set) {
+  const slots = [6, 8, 10, 12, 14, 16, 18, 20, 22];
+  let h = "<span></span>";
+  for (let n = 0; n < 30; n++) h += '<span class="dh' + (n === 0 ? " today" : "") + '">' + WD1[day(n).getDay()] + "<br>" + day(n).getDate() + "</span>";
+  slots.forEach((s) => {
+    h += '<span class="hh">' + t(s * 60) + "</span>";
+    for (let n = 0; n < 30; n++) {
+      const b = busy(n).find((x) => x.s < (s + 2) * 60 && x.e > s * 60);
+      h += '<span class="hc' + (b ? " k-" + b.k : "") + '" title="' + (b ? kname(b.k) : "Free") + '"></span>';
+    }
+  });
+  const heat = '<div><div class="card heat"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px;flex-wrap:wrap"><h2 class="hand" style="font-size:26px">9 Dec to 7 Jan</h2>' + legend + "</div>" +
+    '<div class="hm">' + h + "</div></div>" +
+    '<div class="card" style="margin-top:12px"><div class="row"><span class="b">Today</span></div>' + busy(0).map((b) => '<div class="row"><span class="chipk k-' + b.k + '">' + kname(b.k) + '</span><span class="b">' + range(b) + "</span></div>").join("") + "</div></div>";
+  const rail = '<aside>' + settings(true) + "</aside>";
+  return shell(sub + (set ? '<p class="sm" style="margin:-6px 0 12px;opacity:.9">Settings sit beside the heatmap on desktop and below it on phones, so there is no separate screen.</p>' : "") +
+    '<div class="ecols">' + heat + rail + "</div>" + foot);
+}
+
+document.body.innerHTML = SCREEN === "connect" ? gate() : ({ A, B, C, D, E })[OPT](SCREEN === "settings");
+</script>
+
+<script>
+const CHOSEN = { option: "A", date: "2026-12-09" };
+const OPTIONS = [
+  { key: "A", name: "Month grid", note: "Keeps today's month grid. Each day shows labelled Work and Busy bars (marks on phones), with today's busy times and free gaps beside it. Calendars and work hours open in a sheet: bottom sheet on phones, side panel on desktop." },
+  { key: "B", name: "Week timeline", note: "An hour-by-hour view like Google's week view. Desktop shows the whole week as columns; phones show one day with a day strip on top. Settings live in a second tab. Best for seeing exactly when evenings are open." },
+  { key: "C", name: "Day bars", note: "One row per day with a 6am to midnight bar, and the free gaps written beside it on desktop. Settings are two summary cards above the list (with the work switch right there) that expand in place. Fastest to scan across many days." },
+  { key: "D", name: "Free time first", note: "Each day lists its free windows as mustard pills, with the busy times in a short line under them. Settings are a separate two-step page. Answers 'when can I make practice' directly, but hides the shape of the day." },
+  { key: "E", name: "Heatmap and settings rail", note: "A 30-day grid of two-hour slots, shaded busy, hatched for work, blank when free, with today's times under it. Settings stay visible beside it on desktop and below it on phones. Densest overview; the heatmap scrolls sideways on phones." },
+];
+const $ = (id) => document.getElementById(id);
+let cur = "A", screen = "busy", size = { w: 390, h: 844 };
+try { const s = JSON.parse(localStorage.getItem("ui-opt-size") || "null"); if (s) size = s; } catch (e) {}
+const [hOpt, hSize] = location.hash.slice(1).split("/");
+if (OPTIONS.some((o) => o.key === hOpt)) cur = hOpt;
+if (hSize === "desktop") size = { w: 1280, h: 800 }; else if (hSize === "phone") size = { w: 390, h: 844 };
+$("status").textContent = CHOSEN ? "Chosen: " + CHOSEN.option + " · " + CHOSEN.date : "Not chosen yet";
+if (CHOSEN) $("status").classList.add("done");
+OPTIONS.forEach((o) => {
+  const b = document.createElement("button");
+  b.dataset.k = o.key;
+  b.innerHTML = o.key + " · " + o.name + (CHOSEN && CHOSEN.option === o.key ? '<span class="badge">Chosen</span>' : "");
+  b.onclick = () => { cur = o.key; render(); };
+  $("tabs").appendChild(b);
+});
+document.querySelectorAll("#screens button").forEach((b) => b.onclick = () => { screen = b.dataset.s; render(); });
+document.querySelectorAll("#sizes button").forEach((b) => b.onclick = () => {
+  size = { w: +b.dataset.w, h: +b.dataset.h };
+  try { localStorage.setItem("ui-opt-size", JSON.stringify(size)); } catch (e) {}
+  render();
+});
+function fit() {
+  const s = Math.min(1, $("stage").clientWidth / size.w), f = $("view");
+  f.style.width = size.w + "px"; f.style.height = size.h + "px"; f.style.transform = "scale(" + s + ")";
+  $("frame").style.width = size.w * s + "px"; $("frame").style.height = size.h * s + "px";
+  $("dims").textContent = size.w + " x " + size.h + (s < 1 ? " (shown at " + Math.round(s * 100) + "%)" : "");
+}
+function render() {
+  const o = OPTIONS.find((x) => x.key === cur);
+  document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.k === cur));
+  document.querySelectorAll("#screens button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.s === screen));
+  document.querySelectorAll("#sizes button").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.w === size.w));
+  $("note").innerHTML = "<p><b>" + o.key + " · " + o.name + ".</b> " + o.note + "</p>";
+  $("view").srcdoc = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
+    $("app-css").textContent + '</style></head><body><script>const OPT="' + cur + '",SCREEN="' + screen + '";' +
+    $("app-js").textContent + "<\/script></body></html>";
+  fit();
+}
+addEventListener("resize", fit);
+render();
+</script></body></html>
