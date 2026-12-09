@@ -1,9 +1,8 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 2.15 · **Date:** 2026-12-09 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 2.14 · **Date:** 2026-12-09 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
-> - **v2.15:** Local development and Vercel preview deployments now use a Neon branch called `development`, separate from `production` (NFR-7, section 2.2). Until now `.env` pointed at production. The branch was copied from production with every member's data removed and then seeded.
 > - **v2.14:** The calendar page (section 6.6) shows busy and free time only. Members pick which Google calendars count, and the app reads them with the calendar list and free/busy scopes in place of `calendar.events.readonly`, so it never sees event titles. Members can also set weekly work hours in the app, which count as busy even when Google is empty. New tables `calendar_settings`, `calendar_sources` and `work_blocks`. UI option A chosen in `docs/ui/calendar-v2.html`.
 > - **v2.13:** New `/calendar` page (section 6.6), where an approved member connects their own Google Calendar and sees the next 30 days in a month grid. The app asks for read-only calendar access only when the member presses Connect, and stores Google tokens encrypted. Adding the scope means the Google consent screen is published unverified (section 6.4). A Calendar tab shows for approved members, and the nav's `adminLinks` slot is now `memberLinks` (section 5.2). UI option D chosen in `docs/ui/calendar.html`.
 > - **v2.12:** Admins can't change their own role (section 6.5). Their own row on `/members` shows a role badge instead of the toggle, and `setRole` refuses it.
@@ -63,7 +62,7 @@ A crew portal where members run song covers (crews, recruiting, scheduling), bro
 ### 2.2 Environment variables
 | Variable | Purpose |
 |---|---|
-| `DATABASE_URL` | Neon pooled connection string. Production uses the `production` branch; `.env` and Vercel's Preview environment use the `development` branch (NFR-7). |
+| `DATABASE_URL` | Neon connection string. |
 | `YOUTUBE_API_KEY` | YouTube Data API v3 key. Server only; never sent to the browser or put in a URL. Restrict it to the YouTube Data API v3 in Google Cloud Console. |
 | `BETTER_AUTH_SECRET` | Signs session cookies. Generate with `openssl rand -base64 32`. Use a different value in each environment. |
 | `BETTER_AUTH_URL` | The app's own URL, e.g. `http://localhost:3000`. |
@@ -98,9 +97,7 @@ A crew portal where members run song covers (crews, recruiting, scheduling), bro
 - **NFR-4 Reliability:** third-party API failures never block saving data in the app. Background work is idempotent.
 - **NFR-5 Cost:** stay within free tiers (Vercel Hobby, Neon Free).
 - **NFR-6 Maintainability:** TypeScript strict mode. The Drizzle schema is the single source of truth. ESLint.
-- **NFR-7 Environments:** the Neon project has two branches. `production` serves the live site. `development` serves local work (`.env`) and Vercel preview deployments, so testing never touches live data. `development` is a copy of `production` with every member's rows removed (deleting `user` cascades to sessions, accounts and calendar data), then seeded with `npm run db:seed`, so it holds no real personal data. It isn't schema-only, because Neon refuses schema-only branches while the project has a legacy `anonymous` web access role.
-  - Try schema changes on `development` first (`drizzle-kit push` is safe there), then apply the same change to `production` on purpose. Never run `db:reset` or `drizzle-kit push` against `production`.
-  - To refresh `development` from production, reset it from its parent in Neon, then delete every row from `user` and run `npm run db:seed` again, because a reset brings production's members back.
+- **NFR-7 Environments:** use a Neon **branch** for development and preview deployments, separate from the production branch.
 
 ---
 
