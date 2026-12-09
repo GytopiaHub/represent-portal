@@ -7,16 +7,18 @@ Stack: Next.js 16 (App Router, Cache Components) · Neon Postgres · Drizzle · 
 ## Quick start
 
 ```bash
-cp .env.example .env      # fill in DATABASE_URL, the YouTube vars and the sign-in vars
+cp .env.example .env      # fill in DATABASE_URL (the development branch), the YouTube vars and the sign-in vars
 npm install
-npm run db:reset          # drops every table and enum, then pushes the schema (destructive)
+npm run db:reset          # drops every table and enum, then pushes the schema (destructive; development branch only)
 npm run db:seed           # loads groups and the first admin (BOOTSTRAP_ADMIN_EMAIL); safe to re-run
 npm run dev
 ```
 
+`DATABASE_URL` in `.env` must point at the Neon `development` branch, never `production`. Get it with `neon connection-string development --pooled`. See SRS NFR-7 for how the branches are used and refreshed.
+
 ## Environment
 
-`DATABASE_URL` (Neon), `YOUTUBE_API_KEY` and `YOUTUBE_CHANNEL_HANDLE` (the home page channel dashboard), and the sign-in variables below. See [.env.example](.env.example) and SRS section 2.2. In production, set them in Vercel.
+`DATABASE_URL` (Neon), `YOUTUBE_API_KEY` and `YOUTUBE_CHANNEL_HANDLE` (the home page channel dashboard), and the sign-in variables below. See [.env.example](.env.example) and SRS section 2.2. In production, set them in Vercel; Vercel's Preview environment uses the `development` branch for `DATABASE_URL`.
 
 ### Google sign-in
 
