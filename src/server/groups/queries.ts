@@ -1,6 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { db } from "@/db";
+import { requireUser } from "@/server/auth/session";
 import { getGroupImages, type Photo } from "./images";
 
 export type { Photo };
@@ -21,8 +22,10 @@ type Row = { slug: string; name: string; members: string[] };
 
 // Not cached itself: the groups and their photos are cached separately so a
 // failed photo lookup retries within minutes instead of sitting in the hourly
-// groups cache (an outer cacheLife overrides inner ones).
+// groups cache (an outer cacheLife overrides inner ones). The session check
+// sits out here because a "use cache" scope can't read the request.
 export async function getGroups(): Promise<GroupsResult> {
+  await requireUser();
   const data = await loadGroups();
   if (!data.ok) return data;
   const images = await getGroupImages(data.groups);
@@ -35,7 +38,7 @@ export async function getGroups(): Promise<GroupsResult> {
   return { ok: true, groups };
 }
 
-// Groups change only when someone runs db:seed, so the page is prerendered and
+// Groups change only when someone runs db:seed, so they're cached and
 // refreshed hourly instead of waking Neon on every visit. Tagged so a future
 // edit action can call revalidateTag("groups").
 async function loadGroups(): Promise<{ ok: true; groups: Row[] } | { ok: false; message: string }> {

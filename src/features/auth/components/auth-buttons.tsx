@@ -3,27 +3,29 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { authClient } from "../auth-client";
 
-export function SignInButton() {
+export function SignInButton({ className }: { className?: string }) {
   const [pending, setPending] = useState(false);
   return (
     <Button
-      className="h-11 w-full font-bold"
+      className={cn("h-11 font-bold", className)}
       disabled={pending}
       onClick={async () => {
         setPending(true);
         // On success the browser leaves for Google, so only a failure lands here.
         const { error } = await authClient.signIn.social({
           provider: "google",
-          callbackURL: "/profile",
-          errorCallbackURL: "/profile",
+          // Pending accounts are sent on from the dashboard to /profile.
+          callbackURL: "/dashboard",
+          errorCallbackURL: "/",
         });
         if (error) setPending(false);
       }}
     >
       <GoogleMark />
-      {pending ? "Opening Google..." : "Sign in with Google"}
+      {pending ? "Opening Google..." : "Log in with Google"}
     </Button>
   );
 }
@@ -39,7 +41,7 @@ export function SignOutButton() {
       onClick={async () => {
         setPending(true);
         await authClient.signOut();
-        router.refresh();
+        router.replace("/");
       }}
     >
       {pending ? "Signing out..." : "Sign out"}

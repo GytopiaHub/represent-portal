@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 2.14 · **Date:** 2026-12-09 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 3.0 · **Date:** 2026-12-10 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v3.0:** The portal is private. A public landing page (section 6.7) takes `/`, with a Log in with Google button; the dashboard moved to `/dashboard`. The dashboard, groups, calendar, members and profile pages need a session: `src/proxy.ts` turns away visitors with no session cookie, and each page checks the session on the server (SEC-1). Signed-out visitors go to `/`, pending accounts to `/profile`. Dashboard and Groups tabs show only to approved members. `/login` redirects to `/`. UI option A chosen in `docs/ui/landing.html`.
 > - **v2.14:** The calendar page (section 6.6) shows busy and free time only. Members pick which Google calendars count, and the app reads them with the calendar list and free/busy scopes in place of `calendar.events.readonly`, so it never sees event titles. Members can also set weekly work hours in the app, which count as busy even when Google is empty. New tables `calendar_settings`, `calendar_sources` and `work_blocks`. UI option A chosen in `docs/ui/calendar-v2.html`.
 > - **v2.13:** New `/calendar` page (section 6.6), where an approved member connects their own Google Calendar and sees the next 30 days in a month grid. The app asks for read-only calendar access only when the member presses Connect, and stores Google tokens encrypted. Adding the scope means the Google consent screen is published unverified (section 6.4). A Calendar tab shows for approved members, and the nav's `adminLinks` slot is now `memberLinks` (section 5.2). UI option D chosen in `docs/ui/calendar.html`.
 > - **v2.12:** Admins can't change their own role (section 6.5). Their own row on `/members` shows a role badge instead of the toggle, and `setRole` refuses it.
@@ -74,7 +75,7 @@ A crew portal where members run song covers (crews, recruiting, scheduling), bro
 
 ## 3. Security & Privacy
 
-- **SEC-1 Data access layer:** all database access, and every call to a third-party API that needs a secret, goes through `src/server/**` (files there import `server-only`). Client components never import the DB client. ESLint enforces the import layering (`eslint.config.mjs`). Pages that need a signed-in user call `getCurrentUser()` or `requireUser()` from `src/server/auth/session.ts`; hiding UI is never the only check.
+- **SEC-1 Data access layer:** all database access, and every call to a third-party API that needs a secret, goes through `src/server/**` (files there import `server-only`). Client components never import the DB client. ESLint enforces the import layering (`eslint.config.mjs`). Pages that need a signed-in user call `requireUser()`, `requireAdmin()` or `requireSignedIn()` from `src/server/auth/session.ts`; hiding UI is never the only check. `src/proxy.ts` also redirects portal paths to `/` when there is no session cookie, but it never reads the database, so it is a convenience and not the check.
 - **SEC-2 Secrets:** all secrets live in environment variables (Vercel in production, `.env` locally), never in code.
 - **SEC-3 Mutations:** Server Actions get built-in CSRF protection from Next.js. Any custom POST route handlers check `Origin`.
 - **SEC-4 Public repository:** the source code is public, so:
@@ -113,23 +114,26 @@ A crew portal where members run song covers (crews, recruiting, scheduling), bro
 
 ### 5.2 Routes (App Router)
 ```
-app/page.tsx         Channel dashboard (6.1)
-app/groups/page.tsx  Groups (6.3)
-app/profile/page.tsx Sign in and profile (6.4)
-app/members/page.tsx Member management, admins only (6.5)
-app/calendar/page.tsx  Your busy and free time, approved members (6.6)
-app/api/auth/[...all]/route.ts  Better Auth endpoints (6.4)
+app/page.tsx                     Landing page, public (6.7)
+app/(portal)/layout.tsx          Portal nav, shared by the pages below
+app/(portal)/dashboard/page.tsx  Channel dashboard, approved members (6.1)
+app/(portal)/groups/page.tsx     Groups, approved members (6.3)
+app/(portal)/profile/page.tsx    Profile, any signed-in account (6.4)
+app/(portal)/members/page.tsx    Member management, admins only (6.5)
+app/(portal)/calendar/page.tsx   Your busy and free time, approved members (6.6)
+app/api/auth/[...all]/route.ts   Better Auth endpoints (6.4)
+proxy.ts                         Cookie-only redirect of portal paths to / (SEC-1)
 ```
 
-Every page shares one nav (`src/components/layout/site-nav.tsx`, rendered by the root layout). On desktop it is a sticky blue sidebar with the logo, the wordmark and the links. On phones the logo and wordmark sit in a top bar, and the links move to a tab bar fixed to the bottom of the screen (padded for the home indicator). Each link has a line icon from `src/components/brand/nav-icons.tsx` and a text label, and the current page is marked by `aria-current`. Add a link (and an icon) there when a page is added. Links only some users may see go in the `memberLinks` slot (`src/components/layout/member-nav-links.tsx`), which the root layout fills from the session behind `<Suspense>` so the rest of the bar stays in the static shell. It shows Calendar to approved members and Members to approved admins, between Groups and Profile.
+The landing page has no nav. Every portal page shares one nav (`src/components/layout/site-nav.tsx`, rendered by `app/(portal)/layout.tsx`); its logo links to `/dashboard`. On desktop it is a sticky blue sidebar with the logo, the wordmark and the links. On phones the logo and wordmark sit in a top bar, and the links move to a tab bar fixed to the bottom of the screen (padded for the home indicator). Each link has a line icon from `src/components/brand/nav-icons.tsx` and a text label, and the current page is marked by `aria-current`. Add a link (and an icon) there when a page is added. Links only some users may see go in the `memberLinks` slot (`src/components/layout/member-nav-links.tsx`), which the portal layout fills from the session behind `<Suspense>` so the rest of the bar stays in the static shell. It shows Dashboard, Groups and Calendar to approved members and Members to approved admins, before Profile. Pending accounts see only Profile.
 
 ---
 
 ## 6. Features
 
-### 6.1 Channel dashboard (home page)
+### 6.1 Channel dashboard
 
-A page members open to check how the RepresENT YouTube channel is doing. Public while sign-in is deferred; every figure on it is already public on YouTube.
+A page members open at `/dashboard` to check how the RepresENT YouTube channel is doing. Approved members only: `Dashboard` calls `requireUser()` before it reads the channel data. The figures are public on YouTube, but the page is for the crew.
 
 **Layout:** option A in `docs/ui/home-v2.html`. One page, no tabs (v2.3 replaced the Overview, Videos and Year tabs of option C in `docs/ui/home.html`).
 
@@ -168,7 +172,7 @@ About 7 units per refresh at 133 videos, against the free 10,000 units a day.
 
 **Derived figures** (`src/lib/channel-stats.ts`) are measured from the fetch time, not the request time, so they always match the cached data. Months and years are bucketed in `Asia/Singapore`.
 
-**Caching:** the whole fetch is one `"use cache"` function keyed by the handle. Success uses `cacheLife("hours")` (revalidate hourly, expire after a day); errors use `cacheLife("minutes")` so an outage clears quickly. The route prerenders as static with hourly revalidation.
+**Caching:** the whole fetch is one `"use cache"` function keyed by the handle. Success uses `cacheLife("hours")` (revalidate hourly, expire after a day); errors use `cacheLife("minutes")` so an outage clears quickly. The page heading is in the static shell; the figures stream in after the session check, from the cache.
 
 **Failure handling (NFR-4):** if the env vars are missing, the handle matches no channel, or the API fails, the page renders a short message in place of the data instead of an error page. API errors are logged with status and reason only.
 
@@ -191,7 +195,7 @@ A **slug** is a short, fixed ID made from the name, using lowercase letters, num
 
 ### 6.3 Groups page
 
-A casual page for browsing every group in the database (6.2) and getting an overview of its members. Public while sign-in is deferred; it shows public artist reference data only. Members are shown in line order but never numbered, so nobody looks ranked.
+A casual page for browsing every group in the database (6.2) and getting an overview of its members. Approved members only: `getGroups()` calls `requireUser()` before the cached lookups. Members are shown in line order but never numbered, so nobody looks ranked.
 
 **Layout:** option A in `docs/ui/groups-v2.html`. The earlier layout, option E in `docs/ui/groups.html`, is kept for reference.
 
@@ -206,13 +210,13 @@ A casual page for browsing every group in the database (6.2) and getting an over
 - `loadGroups()`: one Drizzle relational query for groups with members ordered by `position`.
 - `getGroupImages()` in `src/server/groups/images.ts`: photos from the [K-pop Wiki API](https://kpop.fandom.com/api.php) (MediaWiki `prop=pageimages`), whose editors keep each page's lead image on the newest concept photo. It reads each group's page, following redirects (`TOMORROW X TOGETHER` is `TXT` there), and matches each member to a link on that page by stage name, ignoring case, accents and punctuation. A title tagged with the group (`Jay (ENHYPEN)`) wins; otherwise only a single match counts. Wrong or missing matches go in `TITLE_OVERRIDES`. It then fetches resized thumbnails (960 px for groups, 480 px for members), 50 titles per request. Group photos keep their width and height so the page can tell portrait from landscape. Images load straight from Fandom with `unoptimized`, so they skip the Next image optimizer and need no `remotePatterns` entry.
 
-**Caching:** each lookup has its own `"use cache"` scope, because an outer `cacheLife` overrides inner ones. Groups use `cacheTag("groups")` and `cacheLife("hours")`; photos use `cacheTag("group-images")` and `cacheLife("days")`. Errors in either use `cacheLife("minutes")`. The route prerenders as static, so a `db:seed` run shows up within an hour and a new comeback photo within a day. A future action that edits groups should call `revalidateTag("groups")`.
+**Caching:** each lookup has its own `"use cache"` scope, because an outer `cacheLife` overrides inner ones. Groups use `cacheTag("groups")` and `cacheLife("hours")`; photos use `cacheTag("group-images")` and `cacheLife("days")`. Errors in either use `cacheLife("minutes")`. The page streams after the session check, reading from these caches, so a `db:seed` run shows up within an hour and a new comeback photo within a day. A future action that edits groups should call `revalidateTag("groups")`.
 
 **Failure handling (NFR-4):** if the groups query fails, the page renders a short message in place of the groups instead of an error page, and the error is logged with its message only. If the photo lookup fails, the page still renders with initials everywhere and logs one line. An empty table shows "No groups have been added yet."
 
 ### 6.4 Sign-in and roles
 
-Every crew member signs in with Google. The dashboard and groups pages stay public until a later step locks them. `/calendar` (6.6) and `/members` (6.5) need an approved account.
+Every crew member signs in with Google, from the landing page (6.7). Every portal page needs a session: `/profile` takes any signed-in account, and `/dashboard`, `/groups`, `/calendar` (6.6) and `/members` (6.5) need an approved one.
 
 **Roles:**
 
@@ -225,20 +229,21 @@ Every crew member signs in with Google. The dashboard and groups pages stay publ
 
 - `role` (`admin` or `member`) and `status` (`pending` or `approved`) are columns on `user` (Postgres enums `user_role` and `user_status`). Better Auth knows them as `user.additionalFields` with `input: false`, so a client can't pick its own role or status at sign-up.
 - `getCurrentUser()` reads both from the session's user row on every request (no cookie cache), so an approval or role change takes effect on the next request.
-- `requireUser()` sends anyone not approved to `/profile`. `requireAdmin()` does the same for anyone who isn't an approved admin.
+- `requireSignedIn()` sends signed-out visitors to `/`. `requireUser()` does the same, and also sends pending accounts to `/profile`. `requireAdmin()` does both, and sends approved members who aren't admins to `/profile`.
+- `src/proxy.ts` runs before any portal path and redirects to `/` when there is no Better Auth session cookie (`getSessionCookie`). It never reads the database, so a stale cookie or a pending account gets past it to the checks above.
 - The first admin comes from `db:seed` (6.5), because the repo is public and real emails can't be committed (SEC-4).
 
 **Setup** (`src/server/auth/auth.ts`): Better Auth with the Drizzle adapter, the Google provider (sign-in asks for `openid email profile` only; calendar access is asked for separately, see 6.6), `account.encryptOAuthTokens` (Google tokens are encrypted with `BETTER_AUTH_SECRET`; rows saved before it was turned on stay readable), `accountLinking.updateUserInfoOnLink` (so the seeded admin's first sign-in swaps the placeholder name for their Google name and photo) and the `nextCookies()` plugin. Endpoints are mounted at `/api/auth/*`. Sign-in and sign-out run in the browser through the Better Auth React client (`src/features/auth/auth-client.ts`).
 
 **Tables** (`src/db/schema/auth.ts`): Better Auth's core tables `user`, `session`, `account` and `verification`, with snake_case columns. The export names must stay as they are, because the adapter looks tables up by them.
 
-**Page:** `/profile`, option A in `docs/ui/login.html`, a centred card. There is no separate sign-in page, so the Profile tab is marked whether or not someone is signed in.
+**Sign-in:** the Log in with Google button on the landing page (6.7). Google returns to `/dashboard`, which sends pending accounts on to `/profile`. A failed sign-in returns to `/?error=...` (both the client's `errorCallbackURL` and the server's `onAPIError.errorURL`).
 
-- Signed out: the logo, "Sign in to RepresENT", "New to the crew? Sign in with Google to ask to join." and a Sign in with Google button. Shows "Sign-in didn't work. Try again." for any `?error=`.
-- Signed in: the Google photo (or the name's initial), name, email, role and a Sign out button. Signing out stays on `/profile` and shows the sign-in card.
+**Page:** `/profile`, a centred card (option A in `docs/ui/login.html`). Signed-out visitors are sent to `/`.
+
+- Signed in: the Google photo (or the name's initial), name, email, role and a Sign out button. Signing out goes to the landing page.
 - Pending: the same card with "Waiting for approval" in place of the role and a line saying to refresh once an admin approves.
-- `/login` is a permanent redirect to `/profile` in `next.config.ts`, so old links still work. `requireUser()` sends signed-out users to `/profile` for any page that needs a sign-in later.
-- The top bar has a Profile link, so it stays static and the public pages keep prerendering.
+- `/login` is a permanent redirect to `/` in `next.config.ts`, so old links still work.
 
 The page reads the session at request time, so their content streams in behind `<Suspense>` with a skeleton (Cache Components).
 
@@ -248,7 +253,7 @@ Admins approve people who ask to join and decide who else is an admin.
 
 **Seed:** `npm run db:seed` reads `BOOTSTRAP_ADMIN_EMAIL` and, in the same transaction as the groups, creates that user with role `admin`, status `approved`, email verified and the placeholder name "Admin". If the email already exists it is made an approved admin; other users are left alone, so the seed stays safe to re-run. It fails with a clear message if the variable is unset. On that person's first Google sign-in Better Auth finds the row by email and links the Google account to it (Google emails are verified and the row is marked verified). After `db:reset` and `db:seed` the bootstrap admin is the only user.
 
-**Page:** `/members`, option C in `docs/ui/members.html`. Admins only: `listMembers()` calls `requireAdmin()`, which sends everyone else to `/profile`. Admins reach it from a Members tab in the top bar, between Groups and Profile, which only approved admins see. The profile card has no link to it.
+**Page:** `/members`, option C in `docs/ui/members.html`. Admins only: `listMembers()` calls `requireAdmin()`, which sends signed-out visitors to `/` and everyone else to `/profile`. Admins reach it from a Members tab in the nav, before Profile, which only approved admins see. The profile card has no link to it.
 
 - Two tabs. **Members** (left, open by default) lists approved users by name, each with photo, name, email and a Member / Admin toggle. The admin's own row says "(you)" and shows a role badge instead of the toggle. **Requests** (right) lists pending users oldest first with Reject and Approve, and shows a count when any are waiting. With none: "No requests right now. New sign-ins show up here."
 - An action that fails shows its message under that row.
@@ -315,4 +320,18 @@ Events and busy times are never stored, cached or logged: they're read from Goog
 - Days and times are in the viewer's own time zone. The server renders Singapore time and the browser swaps in its own zone on hydration, like the dashboard's times. Spaces in formatted times are normalised, because Node and browsers use different spaces before "am".
 - A line under the page says only the member can see it, and when connected that RepresENT sees when they're busy but never what the event is, with a link to the member's Google account connections page to stop sharing. There is no Disconnect button yet: removing only the calendar scopes needs a token revocation call to Google.
 
-Signed-out and pending users are sent to `/profile` (`requireUser()`).
+Signed-out visitors are sent to `/` and pending accounts to `/profile` (`requireUser()`).
+
+### 6.7 Landing page
+
+The public page at `/`, for anyone who finds the crew. It shows no portal data.
+
+**Layout:** option A in `docs/ui/landing.html`. One centred column on the channel blue, with no nav:
+
+- The logo with the sun rays and a heart doodled around it (outside its box, clear of the text), the RepresENT wordmark in Gaegu with the squiggle under it, and "A K-pop dance cover crew. We learn it, film it and post it."
+- Two buttons, stacked on phones and side by side from `md`: Log in with Google (mustard) and Watch on YouTube (outlined), which links to `https://www.youtube.com/@<YOUTUBE_CHANNEL_HANDLE>` and is hidden when the variable is unset.
+- Signed out: "New to the crew? Log in with Google to ask to join." under the buttons. With any `?error=`: "Can't sign in. Sign-in didn't work. Try again." above them.
+- Signed in (approved or pending): "Signed in as <name>", and Open the portal (a link to `/dashboard`) in place of the login button.
+- A footer line: "RepresENT · K-pop dance covers · Crew portal for members only".
+
+**Rendering:** everything but the buttons is in the static shell. The buttons read the session and `searchParams`, so they stream in behind `<Suspense>`, with the signed-out buttons as the fallback (`src/features/landing/components/landing.tsx`).

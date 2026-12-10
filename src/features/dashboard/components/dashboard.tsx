@@ -1,11 +1,14 @@
 import { DoodleCluster } from "@/components/brand/doodle";
 import { Card } from "@/components/ui/card";
+import { requireUser } from "@/server/auth/session";
 import { getChannelData } from "@/server/youtube/queries";
 import { daysSince, formatCompact } from "@/lib/channel-stats";
 import { ChannelExplorer } from "./channel-explorer";
 import { LocalTime } from "./local-time";
 
 export async function Dashboard() {
+  // The figures are public on YouTube, but the dashboard is for the crew.
+  await requireUser();
   const data = await getChannelData();
   if (!data.ok) {
     return (

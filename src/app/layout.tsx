@@ -1,10 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import { Suspense } from "react";
 import { Gaegu, Nunito } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
-import { SiteNav } from "@/components/layout/site-nav";
-import { MemberNavLinks } from "@/components/layout/member-nav-links";
 
 const nunito = Nunito({ subsets: ["latin"], variable: "--font-sans" });
 // Hand lettering for headings and the wordmark, like the channel banner.
@@ -27,17 +24,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={cn("h-full antialiased", nunito.variable, gaegu.variable)}>
-      <body className="min-h-full md:grid md:grid-cols-[15rem_minmax(0,1fr)] md:items-start">
-        <SiteNav
-          memberLinks={
-            <Suspense fallback={null}>
-              <MemberNavLinks />
-            </Suspense>
-          }
-        />
-        {/* Bottom padding keeps the last row clear of the phone tab bar. */}
-        <div className="flex min-h-dvh flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">{children}</div>
-      </body>
+      <body className="min-h-full">{children}</body>
     </html>
   );
 }

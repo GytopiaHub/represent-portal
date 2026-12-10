@@ -5,11 +5,11 @@ import { ProfileGate } from "@/features/auth/components/profile-gate";
 
 export const metadata: Metadata = { title: "Profile" };
 
-export default function ProfilePage({ searchParams }: PageProps<"/profile">) {
+export default function ProfilePage() {
   return (
     <main className="flex flex-1 items-center justify-center px-4 py-6 md:px-8 md:py-8">
       <Suspense fallback={<AuthCardSkeleton />}>
-        <ProfileGate searchParams={searchParams} />
+        <ProfileGate />
       </Suspense>
     </main>
   );

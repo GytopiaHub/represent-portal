@@ -28,10 +28,17 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   return { id, name, email, image: image ?? null, role: role as Role, status: status as Status };
 }
 
-// Pending accounts count as signed out for anything that needs a member.
-export async function requireUser(): Promise<CurrentUser> {
+// For /profile, which pending accounts must still reach to see they're waiting.
+export async function requireSignedIn(): Promise<CurrentUser> {
   const user = await getCurrentUser();
-  if (!user || user.status !== "approved") redirect("/profile");
+  if (!user) redirect("/");
+  return user;
+}
+
+// Pending accounts can't use the portal yet, so they go to /profile.
+export async function requireUser(): Promise<CurrentUser> {
+  const user = await requireSignedIn();
+  if (user.status !== "approved") redirect("/profile");
   return user;
 }
 
