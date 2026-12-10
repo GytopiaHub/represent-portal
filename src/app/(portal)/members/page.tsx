@@ -5,7 +5,8 @@ import { MembersSkeleton } from "@/features/members/components/members-skeleton"
 
 export const metadata: Metadata = { title: "Members" };
 
-// Admins only: listMembers() redirects anyone else to /profile.
+// Admins only: listMembers() sends signed-out visitors to / and everyone else
+// to /profile.
 export default function MembersPage() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6 md:px-8 md:py-8">

@@ -16,7 +16,7 @@ npm run dev
 
 ## Environment
 
-`DATABASE_URL` (Neon), `YOUTUBE_API_KEY` and `YOUTUBE_CHANNEL_HANDLE` (the home page channel dashboard), and the sign-in variables below. See [.env.example](.env.example) and SRS section 2.2. In production, set them in Vercel.
+`DATABASE_URL` (Neon), `YOUTUBE_API_KEY` and `YOUTUBE_CHANNEL_HANDLE` (the channel dashboard at `/dashboard`, and the YouTube link on the landing page), and the sign-in variables below. See [.env.example](.env.example) and SRS section 2.2. In production, set them in Vercel.
 
 ### Google sign-in
 

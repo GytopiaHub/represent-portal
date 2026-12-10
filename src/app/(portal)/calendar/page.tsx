@@ -5,7 +5,8 @@ import { CalendarSkeleton } from "@/features/calendar/components/calendar-skelet
 
 export const metadata: Metadata = { title: "Calendar" };
 
-// Approved members only: getCalendar() redirects anyone else to /profile.
+// Approved members only: getCalendar() sends pending accounts to /profile and
+// signed-out visitors to /.
 export default function CalendarPage({ searchParams }: PageProps<"/calendar">) {
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-6 md:px-8 md:py-8">

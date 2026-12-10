@@ -7,9 +7,9 @@ const nextConfig: NextConfig = {
     agentUpgrade: "security",
   },
   cacheComponents: true,
-  // Sign-in moved onto /profile. Keeps old links working; query strings carry over.
+  // Sign-in lives on the landing page. Keeps old links working; query strings carry over.
   async redirects() {
-    return [{ source: "/login", destination: "/profile", permanent: true }];
+    return [{ source: "/login", destination: "/", permanent: true }];
   },
   images: {
     remotePatterns: [{ protocol: "https", hostname: "i.ytimg.com", pathname: "/vi/**" }],

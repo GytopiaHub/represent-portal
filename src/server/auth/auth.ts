@@ -38,7 +38,7 @@ export const auth = betterAuth({
     // encrypted.
     encryptOAuthTokens: true,
   },
-  onAPIError: { errorURL: "/profile" },
+  onAPIError: { errorURL: "/" },
   // nextCookies must be last so it sees cookies set by earlier plugins.
   plugins: [nextCookies()],
 });

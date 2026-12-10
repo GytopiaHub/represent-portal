@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 // Desktop: a row in the sidebar, icon beside the label.
 export function NavLink({ href, icon, children }: { href: string; icon: NavIconName; children: React.ReactNode }) {
   const pathname = usePathname();
-  const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+  const active = pathname.startsWith(href);
   return (
     <Link
       href={href}
