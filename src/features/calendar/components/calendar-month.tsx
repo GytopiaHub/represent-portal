@@ -46,8 +46,9 @@ export function CalendarMonth({ busy, from, to, children }: Props) {
   const { locale, timeZone } = useViewerZone();
   const today = dayKey(new Date(from), timeZone);
   const last = dayKey(new Date(Date.parse(to) - 1), timeZone);
-  // The 30 days can cross into the next month, and only those months have data.
-  const months = today.slice(0, 7) === last.slice(0, 7) ? [today.slice(0, 7)] : [today.slice(0, 7), last.slice(0, 7)];
+  // Only the months the range touches have data. The last one is usually partial.
+  const months: string[] = [];
+  for (let key = `${today.slice(0, 7)}-01`; key <= last; key = addDays(key, 32).slice(0, 8) + "01") months.push(key.slice(0, 7));
   const [monthIndex, setMonthIndex] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
   const selected = picked ?? today;
@@ -96,7 +97,8 @@ export function CalendarMonth({ busy, from, to, children }: Props) {
     return `${clock(s.start)}${joiner}${clock(s.end)}`;
   };
 
-  const month = months[Math.min(monthIndex, months.length - 1)];
+  const index = Math.min(monthIndex, months.length - 1);
+  const month = months[index];
   const first = `${month}-01`;
   const firstDate = keyToUtc(first);
   const lead = firstDate.getUTCDay();
@@ -127,25 +129,37 @@ export function CalendarMonth({ busy, from, to, children }: Props) {
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_18rem] xl:items-start">
       <section aria-label="Month" className="surface min-w-0 rounded-2xl bg-card p-3 text-card-foreground shadow-[0_6px_0_var(--card-shadow)] md:p-4">
-        <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="mb-2 flex items-center justify-between gap-1">
           <Button
             variant="outline"
             size="sm"
             aria-label="Previous month"
-            disabled={monthIndex === 0}
-            onClick={() => setMonthIndex(0)}
+            disabled={index === 0}
+            onClick={() => setMonthIndex(index - 1)}
           >
             Prev
           </Button>
-          <h2 className="font-hand text-2xl leading-none md:text-3xl" aria-live="polite">
+          <h2 className="sr-only" aria-live="polite">
             {fmt.month.format(firstDate)}
           </h2>
+          <select
+            aria-label="Month"
+            value={month}
+            onChange={(e) => setMonthIndex(months.indexOf(e.target.value))}
+            className="h-10 min-w-0 cursor-pointer rounded-4xl bg-card px-1 text-center font-hand text-base leading-none text-card-foreground min-[360px]:text-xl sm:px-2 sm:text-2xl outline-none hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring md:text-3xl"
+          >
+            {months.map((m) => (
+              <option key={m} value={m} className="font-sans text-base">
+                {fmt.month.format(keyToUtc(`${m}-01`))}
+              </option>
+            ))}
+          </select>
           <Button
             variant="outline"
             size="sm"
             aria-label="Next month"
-            disabled={monthIndex >= months.length - 1}
-            onClick={() => setMonthIndex(1)}
+            disabled={index === months.length - 1}
+            onClick={() => setMonthIndex(index + 1)}
           >
             Next
           </Button>

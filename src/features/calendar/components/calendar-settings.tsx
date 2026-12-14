@@ -109,6 +109,12 @@ function SettingsForm({ google, work, onDone }: Props & { onDone: () => void }) 
             ? "Busy time from the ticked calendars shows up here. RepresENT never sees what the events are."
             : "Connect Google Calendar on the page to choose which calendars count."}
         </p>
+        {connected && (
+          <p className="text-sm text-muted-foreground">
+            Events marked Free in Google don&apos;t count. All-day events often start as Free, so change them to Busy if
+            they should show.
+          </p>
+        )}
         {connected &&
           google.calendars.map((c) => {
             const on = chosen.has(c.id);
