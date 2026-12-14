@@ -7,16 +7,16 @@ Stack: Next.js 16 (App Router, Cache Components) · Neon Postgres · Drizzle · 
 ## Quick start
 
 ```bash
-cp .env.example .env      # fill in DATABASE_URL, the YouTube vars and the sign-in vars
+cp .env.example .env      # fill in DATABASE_URL and DEV_DB_ENDPOINT (development branch), the YouTube vars and the sign-in vars
 npm install
-npm run db:reset          # drops every table and enum, then pushes the schema (destructive)
+npm run db:reset          # drops every table and enum, then runs the migrations (destructive, development only)
 npm run db:seed           # loads groups and the first admin (BOOTSTRAP_ADMIN_EMAIL); safe to re-run
 npm run dev
 ```
 
 ## Environment
 
-`DATABASE_URL` (Neon), `YOUTUBE_API_KEY` and `YOUTUBE_CHANNEL_HANDLE` (the channel dashboard at `/dashboard`, and the YouTube link on the landing page), and the sign-in variables below. See [.env.example](.env.example) and SRS section 2.2. In production, set them in Vercel.
+`DATABASE_URL` and `DEV_DB_ENDPOINT` (the Neon `development` branch), `YOUTUBE_API_KEY` and `YOUTUBE_CHANNEL_HANDLE` (the channel dashboard at `/dashboard`, and the YouTube link on the landing page), and the sign-in variables below. See [.env.example](.env.example) and SRS section 2.2. In production, set them in Vercel, except `DEV_DB_ENDPOINT` and `BOOTSTRAP_ADMIN_EMAIL`, which only local scripts read. Vercel's Production `DATABASE_URL` is the production branch and its Preview `DATABASE_URL` is the `development` branch. Vercel also needs access to System Environment Variables turned on, because the build reads `VERCEL_ENV`.
 
 ### Google sign-in
 
@@ -35,7 +35,8 @@ src/
   server/              the only code that touches the database or secret-keyed APIs (SEC-1)
   db/                  Drizzle client, schema/ (one file per domain) and seed/ (reference data)
   lib/                 framework-free helpers usable anywhere
-scripts/               db:reset, db:seed
+scripts/               db:reset, db:seed, the Vercel build
+drizzle/               generated SQL migrations; commit them, never edit one that has been merged
 docs/                  SRS.md (requirements); ui/<page>.html: UI options per page
 ```
 
@@ -44,9 +45,19 @@ Imports only point down: `app → features → components, lib` and `app, featur
 ### Adding a feature
 
 1. Specify it in `docs/SRS.md`.
-2. Tables go in `src/db/schema/<domain>.ts`, re-exported from `schema/index.ts`.
+2. Tables go in `src/db/schema/<domain>.ts`, re-exported from `schema/index.ts`. Then follow "Changing the database" below.
 3. Add `src/server/<domain>/queries.ts` and `actions.ts`.
 4. Add UI in `src/features/<domain>/components/`.
 5. Add the route under `src/app/`.
 
-Scripts: `db:reset` (drop everything, then push the schema), `db:seed` (load groups and the first admin, safe to re-run), `db:studio`.
+### Changing the database
+
+1. Edit the schema in `src/db/schema/`.
+2. Run `npm run db:generate -- --name add_songs` and read the SQL it writes to `drizzle/`.
+3. Run `npm run db:migrate` to apply it to the `development` branch, then build and test the feature.
+4. Commit the schema, the SQL and `drizzle/meta/` together.
+5. Merging to `main` and pushing applies it to production: the Vercel build runs the migration before it builds the app.
+
+The live code keeps running on the new schema until the build finishes, so add first and remove later. See SRS NFR-7. Don't use `drizzle-kit push`: it changes the database without leaving a migration.
+
+Scripts: `db:generate` (write a migration from schema changes), `db:migrate` (apply migrations), `db:reset` (drop everything, then run the migrations; development only), `db:seed` (load groups and the first admin, safe to re-run), `db:studio`.

@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 3.0 · **Date:** 2026-12-10 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 3.1 · **Date:** 2026-12-14 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v3.1:** Schema changes are now SQL migrations in `drizzle/`, made with `db:generate` and applied with `db:migrate`, in place of `drizzle-kit push` (NFR-7). Local work and Vercel previews use a Neon `development` branch. The Vercel production build migrates the production database before it builds. `db:reset` only runs on the endpoint in the new `DEV_DB_ENDPOINT` variable.
 > - **v3.0:** The portal is private. A public landing page (section 6.7) takes `/`, with a Log in with Google button; the dashboard moved to `/dashboard`. The dashboard, groups, calendar, members and profile pages need a session: `src/proxy.ts` turns away visitors with no session cookie, and each page checks the session on the server (SEC-1). Signed-out visitors go to `/`, pending accounts to `/profile`. Dashboard and Groups tabs show only to approved members. `/login` redirects to `/`. UI option A chosen in `docs/ui/landing.html`.
 > - **v2.14:** The calendar page (section 6.6) shows busy and free time only. Members pick which Google calendars count, and the app reads them with the calendar list and free/busy scopes in place of `calendar.events.readonly`, so it never sees event titles. Members can also set weekly work hours in the app, which count as busy even when Google is empty. New tables `calendar_settings`, `calendar_sources` and `work_blocks`. UI option A chosen in `docs/ui/calendar-v2.html`.
 > - **v2.13:** New `/calendar` page (section 6.6), where an approved member connects their own Google Calendar and sees the next 30 days in a month grid. The app asks for read-only calendar access only when the member presses Connect, and stores Google tokens encrypted. Adding the scope means the Google consent screen is published unverified (section 6.4). A Calendar tab shows for approved members, and the nav's `adminLinks` slot is now `memberLinks` (section 5.2). UI option D chosen in `docs/ui/calendar.html`.
@@ -49,7 +50,7 @@ A crew portal where members run song covers (crews, recruiting, scheduling), bro
 |---|---|---|
 | Framework | **Next.js (App Router) + TypeScript** | Server Components for reads. Server Actions for mutations. Route Handlers (`app/api/**`) for JSON endpoints. |
 | Database | **Neon Postgres** (Free plan) | `@neondatabase/serverless` driver. |
-| ORM / migrations | **Drizzle ORM + drizzle-kit** | Schema lives in `src/db/schema/` (one file per domain, re-exported from `index.ts`). |
+| ORM / migrations | **Drizzle ORM + drizzle-kit** | Schema lives in `src/db/schema/` (one file per domain, re-exported from `index.ts`). Migrations are generated into `drizzle/` (NFR-7). |
 | Auth | **Better Auth** (Google provider, Drizzle adapter) | Database sessions in our own Neon tables (section 6.4). |
 | Validation | **Zod** | Validate every Server Action and Route Handler input. Install it with the first feature that takes input. |
 | UI | Tailwind CSS + shadcn/ui | Add components with `npx shadcn add <name>` as features need them. |
@@ -63,7 +64,8 @@ A crew portal where members run song covers (crews, recruiting, scheduling), bro
 ### 2.2 Environment variables
 | Variable | Purpose |
 |---|---|
-| `DATABASE_URL` | Neon connection string. |
+| `DATABASE_URL` | Neon pooled connection string. Production uses the production branch; `.env` and Vercel's Preview environment use the `development` branch (NFR-7). |
+| `DEV_DB_ENDPOINT` | Endpoint ID (`ep-...`) of the `development` branch. Local only. `npm run db:reset` refuses to run on any other database. |
 | `YOUTUBE_API_KEY` | YouTube Data API v3 key. Server only; never sent to the browser or put in a URL. Restrict it to the YouTube Data API v3 in Google Cloud Console. |
 | `BETTER_AUTH_SECRET` | Signs session cookies. Generate with `openssl rand -base64 32`. Use a different value in each environment. |
 | `BETTER_AUTH_URL` | The app's own URL, e.g. `http://localhost:3000`. |
@@ -98,7 +100,13 @@ A crew portal where members run song covers (crews, recruiting, scheduling), bro
 - **NFR-4 Reliability:** third-party API failures never block saving data in the app. Background work is idempotent.
 - **NFR-5 Cost:** stay within free tiers (Vercel Hobby, Neon Free).
 - **NFR-6 Maintainability:** TypeScript strict mode. The Drizzle schema is the single source of truth. ESLint.
-- **NFR-7 Environments:** use a Neon **branch** for development and preview deployments, separate from the production branch.
+- **NFR-7 Environments:** the production Neon branch serves the live site. A branch called `development` serves local work (`.env`) and Vercel preview deployments, so testing never touches live data.
+  - **Migrations:** every schema change is a SQL file in `drizzle/`, written by `npm run db:generate`, reviewed, applied to `development` with `npm run db:migrate`, and committed with the schema. Never edit a migration that has been merged, and never use `drizzle-kit push`.
+  - **Production:** `vercel.json` builds with `scripts/vercel-build.sh`, which runs `db:migrate` before the build when `VERCEL_ENV` is `production`. Previews skip it. Pending migrations run in one transaction, so a failure rolls back and stops the build.
+  - **Add first, remove later:** the old code runs on the new schema until the build finishes. Drop or rename a column only in a later release, once no live code uses it.
+  - **Undoing:** rolling back a Vercel deployment doesn't undo a migration. Fix it with a new migration.
+  - **Baseline:** `0000_baseline.sql` describes the tables that existed before migrations. It was recorded as applied on production by hand, not run there.
+  - **Refreshing `development`:** run `npm run db:reset`, then `npm run db:seed`. Resetting the branch from its parent in Neon would copy members' personal data into it.
 
 ---
 
