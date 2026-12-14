@@ -16,8 +16,8 @@ import {
 import { cn } from "@/lib/utils";
 
 const noop = () => () => {};
-// A Sunday, to name the weekday columns in the viewer's language.
-const A_SUNDAY = "2023-01-01";
+// A Monday, to name the weekday columns in the viewer's language.
+const A_MONDAY = "2023-01-02";
 
 export const KIND_LABEL: Record<BusyKind, string> = { busy: "Busy", work: "Work" };
 // Google time is solid, work is hatched, and both always carry their label,
@@ -102,7 +102,8 @@ export function CalendarMonth({ busy, from, to, children }: Props) {
   const month = months[index];
   const first = `${month}-01`;
   const firstDate = keyToUtc(first);
-  const lead = firstDate.getUTCDay();
+  // getUTCDay() counts from Sunday; weeks here start on Monday.
+  const lead = (firstDate.getUTCDay() + 6) % 7;
   const daysInMonth = new Date(Date.UTC(firstDate.getUTCFullYear(), firstDate.getUTCMonth() + 1, 0)).getUTCDate();
   const cells = Array.from({ length: Math.ceil((lead + daysInMonth) / 7) * 7 }, (_, i) => addDays(first, i - lead));
 
@@ -171,7 +172,7 @@ export function CalendarMonth({ busy, from, to, children }: Props) {
         <div className="grid grid-cols-7 gap-1 text-center">
           {Array.from({ length: 7 }, (_, i) => (
             <span key={i} aria-hidden="true" className="py-1 text-[11px] font-extrabold text-muted-foreground">
-              {fmt.weekday.format(keyToUtc(addDays(A_SUNDAY, i)))}
+              {fmt.weekday.format(keyToUtc(addDays(A_MONDAY, i)))}
             </span>
           ))}
           {cells.map((key) => {

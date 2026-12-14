@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 3.3 · **Date:** 2026-12-14 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 3.4 · **Date:** 2026-12-14 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v3.4:** Weeks on the calendar page (section 6.6) start on Monday, in the month grid and in the work hours day buttons.
 > - **v3.3:** Free time on the calendar page (section 6.6) is counted between 9am and 10pm, in place of 8am to midnight. Busy times outside those hours still show.
 > - **v3.2:** The calendar page (section 6.6) covers the next 365 days, up from 30. Google's free/busy times are read in 30-day windows, and the month name is now a dropdown that jumps to any month in the range. The settings sheet says that events marked Free in Google don't count.
 > - **v3.1:** Schema changes are now SQL migrations in `drizzle/`, made with `db:generate` and applied with `db:migrate`, in place of `drizzle-kit push` (NFR-7). Local work and Vercel previews use a Neon `development` branch. The Vercel production build migrates the production database before it builds. `db:reset` only runs on the endpoint in the new `DEV_DB_ENDPOINT` variable.
@@ -322,11 +323,11 @@ Events and busy times are never stored, cached or logged: they're read from Goog
 
 **Page:** `/calendar`, option A in `docs/ui/calendar-v2.html`, a month grid with a settings sheet. The heading reads "Your busy and free time, next 12 months".
 
-- The grid opens on the current month, weeks starting on Sunday. Prev and Next step through the months the 365 days cover (usually 13, the last one partial), and the month name between them is a dropdown that jumps to any of them. Days outside the 365 days are greyed out and can't be picked.
+- The grid opens on the current month, weeks starting on Monday. Prev and Next step through the months the 365 days cover (usually 13, the last one partial), and the month name between them is a dropdown that jumps to any of them. Days outside the 365 days are greyed out and can't be picked.
 - Google time is solid blue and labelled "Busy"; work time is hatched and labelled "Work", so the two never differ by colour alone (NFR-3). A key under the grid names both.
 - On phones each day shows up to three small marks. From the `lg` breakpoint each day shows its first two blocks, with the kind on one line and the time under it ("Until 2 am", "From 10 pm" or "All day" for blocks that run past the day's edges), and "+N more".
 - Below `xl` the selected day sits under the grid; from `xl` it sits beside it. It lists the day's blocks with their times, then the free time between 9am and 10pm (`FREE_FROM_MINUTE` and `FREE_TO_MINUTE`) in gaps of half an hour or more ("Free 9 am to 10 pm." when nothing is on). Busy times outside those hours are still listed.
-- A Calendars and work hours button opens the settings sheet (Base UI Dialog): a bottom sheet on phones and a side panel from `md`. It has the calendar checkboxes (with each calendar's Google colour, and "Your main calendar" or "Shared with you"), the work switch, the blocks (weekday toggles and two time inputs each), Add another time, Remove and Save. When connected, a line above the checkboxes says events marked Free in Google don't count and that all-day events often start as Free, because the free/busy query leaves them out. Before connecting, the calendar part says to connect first.
+- A Calendars and work hours button opens the settings sheet (Base UI Dialog): a bottom sheet on phones and a side panel from `md`. It has the calendar checkboxes (with each calendar's Google colour, and "Your main calendar" or "Shared with you"), the work switch, the blocks (weekday toggles from Monday to Sunday and two time inputs each), Add another time, Remove and Save. When connected, a line above the checkboxes says events marked Free in Google don't count and that all-day events often start as Free, because the free/busy query leaves them out. Before connecting, the calendar part says to connect first.
 - Days and times are in the viewer's own time zone. The server renders Singapore time and the browser swaps in its own zone on hydration, like the dashboard's times. Spaces in formatted times are normalised, because Node and browsers use different spaces before "am".
 - A line under the page says only the member can see it, and when connected that RepresENT sees when they're busy but never what the event is, with a link to the member's Google account connections page to stop sharing. There is no Disconnect button yet: removing only the calendar scopes needs a token revocation call to Google.
 
