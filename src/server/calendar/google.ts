@@ -89,19 +89,34 @@ export async function listCalendars(token: string): Promise<GoogleCalendar[]> {
 
 type FreeBusy = { calendars?: Record<string, { busy?: { start: string; end: string }[]; errors?: unknown[] }> };
 
+// Google doesn't document how long a range one free/busy query accepts, so a
+// long range is asked for in windows of this length.
+const WINDOW_MS = 30 * 86_400_000;
+
 // Busy times across the given calendars, and the IDs Google wouldn't answer
-// for (for example a shared calendar the member lost access to).
+// for (for example a shared calendar the member lost access to). An event that
+// crosses a window edge comes back in two pieces, which mergeBlocks() joins.
+// One failed request fails them all: a missing month would look free.
 export async function queryBusy(token: string, ids: string[], from: Date, to: Date) {
-  const data = await call<FreeBusy>(token, "/freeBusy", {
-    method: "POST",
-    body: JSON.stringify({ timeMin: from.toISOString(), timeMax: to.toISOString(), items: ids.map((id) => ({ id })) }),
-  });
-  const busy: { start: string; end: string }[] = [];
-  const failed: string[] = [];
-  for (const id of ids) {
-    const entry = data.calendars?.[id];
-    if (!entry || entry.errors?.length) failed.push(id);
-    else busy.push(...(entry.busy ?? []));
+  const windows: { timeMin: string; timeMax: string }[] = [];
+  for (let start = from.getTime(); start < to.getTime(); start += WINDOW_MS) {
+    const end = Math.min(start + WINDOW_MS, to.getTime());
+    windows.push({ timeMin: new Date(start).toISOString(), timeMax: new Date(end).toISOString() });
   }
-  return { busy, failed };
+  const items = ids.map((id) => ({ id }));
+  const answers = await Promise.all(
+    windows.map((range) =>
+      call<FreeBusy>(token, "/freeBusy", { method: "POST", body: JSON.stringify({ ...range, items }) }),
+    ),
+  );
+  const busy: { start: string; end: string }[] = [];
+  const failed = new Set<string>();
+  for (const data of answers) {
+    for (const id of ids) {
+      const entry = data.calendars?.[id];
+      if (!entry || entry.errors?.length) failed.add(id);
+      else busy.push(...(entry.busy ?? []));
+    }
+  }
+  return { busy, failed: [...failed] };
 }

@@ -8,7 +8,7 @@ export const CALENDAR_SCOPES = [
 // The scope members granted before v2.14. Holding only this one means they
 // connected under the old page and need to connect again.
 export const LEGACY_CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events.readonly";
-export const CALENDAR_DAYS = 30;
+export const CALENDAR_DAYS = 365;
 // Google's free/busy query answers for at most 50 calendars at once.
 export const MAX_CALENDARS = 50;
 export const MAX_WORK_BLOCKS = 10;
@@ -111,8 +111,9 @@ export function expandWork(schedule: WorkSchedule, from: number, to: number): Bu
   if (!schedule.enabled || schedule.blocks.length === 0) return [];
   const zone = schedule.timeZone;
   const out: BusyBlock[] = [];
+  const last = dayKey(new Date(to), zone);
   // Start a day early so a night shift from the day before is included.
-  for (let key = addDays(dayKey(new Date(from), zone), -1); key <= dayKey(new Date(to), zone); key = addDays(key, 1)) {
+  for (let key = addDays(dayKey(new Date(from), zone), -1); key <= last; key = addDays(key, 1)) {
     const weekday = keyToUtc(key).getUTCDay();
     for (const block of schedule.blocks) {
       if (!block.days.includes(weekday)) continue;

@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 3.1 · **Date:** 2026-12-14 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 3.2 · **Date:** 2026-12-14 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v3.2:** The calendar page (section 6.6) covers the next 365 days, up from 30. Google's free/busy times are read in 30-day windows, and the month name is now a dropdown that jumps to any month in the range. The settings sheet says that events marked Free in Google don't count.
 > - **v3.1:** Schema changes are now SQL migrations in `drizzle/`, made with `db:generate` and applied with `db:migrate`, in place of `drizzle-kit push` (NFR-7). Local work and Vercel previews use a Neon `development` branch. The Vercel production build migrates the production database before it builds. `db:reset` only runs on the endpoint in the new `DEV_DB_ENDPOINT` variable.
 > - **v3.0:** The portal is private. A public landing page (section 6.7) takes `/`, with a Log in with Google button; the dashboard moved to `/dashboard`. The dashboard, groups, calendar, members and profile pages need a session: `src/proxy.ts` turns away visitors with no session cookie, and each page checks the session on the server (SEC-1). Signed-out visitors go to `/`, pending accounts to `/profile`. Dashboard and Groups tabs show only to approved members. `/login` redirects to `/`. UI option A chosen in `docs/ui/landing.html`.
 > - **v2.14:** The calendar page (section 6.6) shows busy and free time only. Members pick which Google calendars count, and the app reads them with the calendar list and free/busy scopes in place of `calendar.events.readonly`, so it never sees event titles. Members can also set weekly work hours in the app, which count as busy even when Google is empty. New tables `calendar_settings`, `calendar_sources` and `work_blocks`. UI option A chosen in `docs/ui/calendar-v2.html`.
@@ -276,7 +277,7 @@ Admins approve people who ask to join and decide who else is an admin.
 
 ### 6.6 Calendar
 
-Each approved member sees when they're busy and free over the next 30 days. Busy time comes from the Google calendars they pick plus a weekly work schedule they set in the app. RepresENT never reads event titles or details, and nobody else, admins included, can see any of it.
+Each approved member sees when they're busy and free over the next 365 days. Busy time comes from the Google calendars they pick plus a weekly work schedule they set in the app. RepresENT never reads event titles or details, and nobody else, admins included, can see any of it.
 
 **Connecting:** sign-in never asks for calendar access. On `/calendar`, a member who hasn't connected sees "See when you're free" and a Connect Google Calendar button. It calls Better Auth's `linkSocial` for the same Google account (`loginHint` is their email, and Better Auth refuses a different email) with:
 
@@ -293,7 +294,7 @@ Members who connected before v2.14 hold only `calendar.events.readonly`. They se
 
 1. [calendarList.list](https://developers.google.com/workspace/calendar/api/v3/reference/calendarList/list) lists the member's calendars (hidden and deleted ones left out, up to 250), primary first.
 2. The chosen calendars are the saved choice, minus any no longer in the list. Until the member saves a choice, only their primary calendar counts.
-3. One [freebusy.query](https://developers.google.com/workspace/calendar/api/v3/reference/freebusy/query) returns busy start and end times for the chosen calendars, from now to 30 days ahead. Calendars Google won't answer for are flagged in the picker ("Google didn't share its busy times").
+3. [freebusy.query](https://developers.google.com/workspace/calendar/api/v3/reference/freebusy/query) returns busy start and end times for the chosen calendars, from now to 365 days ahead (`CALENDAR_DAYS`). Google doesn't document how long a range one query accepts, so `queryBusy()` sends 13 queries in parallel, each covering up to 30 days. If any query fails, the page shows the `error` state, because a missing month would look free. Calendars Google won't answer for in any window are flagged in the picker ("Google didn't share its busy times").
 4. Busy times from all calendars are merged into one set of Google blocks, and the work schedule is expanded into work blocks.
 
 The Google state is one of:
@@ -306,7 +307,7 @@ The Google state is one of:
 
 In every state the work blocks still show (NFR-4), so a member can use the page without connecting Google.
 
-**Work schedule:** an "I'm working" switch plus up to 10 weekly blocks, each a set of weekdays with a start and end time (for example Mon to Fri, 9am to 6pm). A block whose end is at or before its start runs past midnight into the next day, for night shifts. The switch turns the schedule off without deleting it. Times are saved with the IANA time zone of the browser that saves them, so 9am stays the member's 9am wherever the page is viewed from. `expandWork()` in `src/lib/calendar.ts` turns the schedule into busy blocks for the 30 days, using `Intl` only and handling daylight saving changes.
+**Work schedule:** an "I'm working" switch plus up to 10 weekly blocks, each a set of weekdays with a start and end time (for example Mon to Fri, 9am to 6pm). A block whose end is at or before its start runs past midnight into the next day, for night shifts. The switch turns the schedule off without deleting it. Times are saved with the IANA time zone of the browser that saves them, so 9am stays the member's 9am wherever the page is viewed from. `expandWork()` in `src/lib/calendar.ts` turns the schedule into busy blocks for the 365 days, using `Intl` only and handling daylight saving changes.
 
 **Saving** (`saveCalendarSettings()` in `src/server/calendar/actions.ts`): one Server Action saves the calendar choice and the work schedule together, in a transaction. It calls `requireUser()` and checks every value: calendar IDs must be in the member's own Google calendar list (at most 50, the free/busy limit), and work blocks must have at least one weekday, start and end minutes from 0 to 1439 that differ, and a valid time zone. When Google isn't connected, the stored calendar choice is left alone.
 
@@ -318,13 +319,13 @@ In every state the work blocks still show (NFR-4), so a member can use the page 
 
 Events and busy times are never stored, cached or logged: they're read from Google on every visit.
 
-**Page:** `/calendar`, option A in `docs/ui/calendar-v2.html`, a month grid with a settings sheet. The heading reads "Your busy and free time, next 30 days".
+**Page:** `/calendar`, option A in `docs/ui/calendar-v2.html`, a month grid with a settings sheet. The heading reads "Your busy and free time, next 12 months".
 
-- The grid opens on the current month, weeks starting on Sunday. Prev and Next move between the months the 30 days cover (one or two). Days outside the 30 days are greyed out and can't be picked.
+- The grid opens on the current month, weeks starting on Sunday. Prev and Next step through the months the 365 days cover (usually 13, the last one partial), and the month name between them is a dropdown that jumps to any of them. Days outside the 365 days are greyed out and can't be picked.
 - Google time is solid blue and labelled "Busy"; work time is hatched and labelled "Work", so the two never differ by colour alone (NFR-3). A key under the grid names both.
 - On phones each day shows up to three small marks. From the `lg` breakpoint each day shows its first two blocks, with the kind on one line and the time under it ("Until 2 am", "From 10 pm" or "All day" for blocks that run past the day's edges), and "+N more".
 - Below `xl` the selected day sits under the grid; from `xl` it sits beside it. It lists the day's blocks with their times, then the free time between 8am and midnight in gaps of half an hour or more ("Free all day." when nothing is on).
-- A Calendars and work hours button opens the settings sheet (Base UI Dialog): a bottom sheet on phones and a side panel from `md`. It has the calendar checkboxes (with each calendar's Google colour, and "Your main calendar" or "Shared with you"), the work switch, the blocks (weekday toggles and two time inputs each), Add another time, Remove and Save. Before connecting, the calendar part says to connect first.
+- A Calendars and work hours button opens the settings sheet (Base UI Dialog): a bottom sheet on phones and a side panel from `md`. It has the calendar checkboxes (with each calendar's Google colour, and "Your main calendar" or "Shared with you"), the work switch, the blocks (weekday toggles and two time inputs each), Add another time, Remove and Save. When connected, a line above the checkboxes says events marked Free in Google don't count and that all-day events often start as Free, because the free/busy query leaves them out. Before connecting, the calendar part says to connect first.
 - Days and times are in the viewer's own time zone. The server renders Singapore time and the browser swaps in its own zone on hydration, like the dashboard's times. Spaces in formatted times are normalised, because Node and browsers use different spaces before "am".
 - A line under the page says only the member can see it, and when connected that RepresENT sees when they're busy but never what the event is, with a link to the member's Google account connections page to stop sharing. There is no Disconnect button yet: removing only the calendar scopes needs a token revocation call to Google.
 
