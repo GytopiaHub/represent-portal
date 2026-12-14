@@ -17,6 +17,8 @@ import { saveCalendarSettings } from "@/server/calendar/actions";
 
 const noop = () => () => {};
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+// Saved days count from Sunday (0), but weeks are shown from Monday.
+const WEEK = [1, 2, 3, 4, 5, 6, 0];
 const NEW_BLOCK = { days: [1, 2, 3, 4, 5], start: "09:00", end: "18:00" };
 
 type Draft = { key: number; days: number[]; start: string; end: string };
@@ -193,7 +195,8 @@ function SettingsForm({ google, work, onDone }: Props & { onDone: () => void }) 
           {blocks.map((b, i) => (
             <li key={b.key} className="flex flex-col gap-3 rounded-2xl border-2 border-border p-3">
               <div role="group" aria-label={`Days for work time ${i + 1}`} className="flex flex-wrap gap-1.5">
-                {DAY_NAMES.map((name, d) => {
+                {WEEK.map((d) => {
+                  const name = DAY_NAMES[d];
                   const on = b.days.includes(d);
                   return (
                     <button
