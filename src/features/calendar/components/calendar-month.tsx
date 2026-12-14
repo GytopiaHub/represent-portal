@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import {
   addDays,
   dayKey,
@@ -147,18 +148,14 @@ export function CalendarMonth({ busy, from, to, children }: Props) {
           <h2 className="sr-only" aria-live="polite">
             {fmt.month.format(firstDate)}
           </h2>
-          <select
+          <Select
             aria-label="Month"
             value={month}
-            onChange={(e) => setMonthIndex(months.indexOf(e.target.value))}
-            className="h-10 min-w-0 cursor-pointer rounded-4xl bg-card px-1 text-center font-hand text-base leading-none text-card-foreground min-[360px]:text-xl sm:px-2 sm:text-2xl outline-none hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring md:text-3xl"
-          >
-            {months.map((m) => (
-              <option key={m} value={m} className="font-sans text-base">
-                {fmt.month.format(keyToUtc(`${m}-01`))}
-              </option>
-            ))}
-          </select>
+            onValueChange={(m) => setMonthIndex(months.indexOf(m))}
+            items={months.map((m) => ({ value: m, label: fmt.month.format(keyToUtc(`${m}-01`)) }))}
+            align="center"
+            className="gap-1 px-1 font-hand text-base leading-none font-bold min-[360px]:text-xl sm:gap-2 sm:px-3 sm:text-2xl md:text-3xl"
+          />
           <Button
             variant="outline"
             size="sm"
