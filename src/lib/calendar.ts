@@ -14,7 +14,8 @@ export const MAX_CALENDARS = 50;
 export const MAX_WORK_BLOCKS = 10;
 export const DEFAULT_TIME_ZONE = "Asia/Singapore";
 // Free time is only worth listing during waking hours.
-export const FREE_FROM_MINUTE = 8 * 60;
+export const FREE_FROM_MINUTE = 9 * 60;
+export const FREE_TO_MINUTE = 22 * 60;
 export const FREE_MIN_MINUTES = 30;
 
 export type BusyKind = "busy" | "work";

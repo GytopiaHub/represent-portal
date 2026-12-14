@@ -7,6 +7,7 @@ import {
   dayKey,
   FREE_FROM_MINUTE,
   FREE_MIN_MINUTES,
+  FREE_TO_MINUTE,
   keyToUtc,
   zonedTime,
   type BusyBlock,
@@ -110,19 +111,22 @@ export function CalendarMonth({ busy, from, to, children }: Props) {
   const day = byDay.get(selected);
   const slices = day?.slices ?? [];
 
-  // Gaps of half an hour or more between 8am and midnight.
+  // Gaps of half an hour or more between 9am and 10pm. Busy times outside those hours
+  // still show in the list above.
   const freeText = (() => {
     if (!day) return "";
-    if (slices.length === 0) return "Free all day.";
     const gaps: [number, number][] = [];
-    let cursor = zonedTime(selected, FREE_FROM_MINUTE, timeZone);
+    const opens = zonedTime(selected, FREE_FROM_MINUTE, timeZone);
+    const closes = zonedTime(selected, FREE_TO_MINUTE, timeZone);
+    let cursor = opens;
     for (const s of [...slices].sort((a, b) => a.start - b.start)) {
-      if (s.start - cursor >= FREE_MIN_MINUTES * 60_000) gaps.push([cursor, s.start]);
+      const until = Math.min(s.start, closes);
+      if (until - cursor >= FREE_MIN_MINUTES * 60_000) gaps.push([cursor, until]);
       cursor = Math.max(cursor, s.end);
     }
-    if (day.end - cursor >= FREE_MIN_MINUTES * 60_000) gaps.push([cursor, day.end]);
-    if (gaps.length === 0) return "No free time between 8 am and midnight.";
-    const parts = gaps.map(([s, e]) => `${clock(s)} to ${e === day.end ? "midnight" : clock(e)}`);
+    if (closes - cursor >= FREE_MIN_MINUTES * 60_000) gaps.push([cursor, closes]);
+    if (gaps.length === 0) return `No free time between ${clock(opens)} and ${clock(closes)}.`;
+    const parts = gaps.map(([s, e]) => `${clock(s)} to ${clock(e)}`);
     return `Free ${parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0]}.`;
   })();
 
