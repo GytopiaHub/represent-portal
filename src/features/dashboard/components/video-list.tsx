@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useMemo, useState } from "react";
 import type { Video } from "@/server/youtube/queries";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { formatCompact, formatDate, formatDuration } from "@/lib/channel-stats";
 
 const SORTS = {
@@ -13,6 +14,7 @@ const SORTS = {
   likes: { label: "Most liked", fn: (a: Video, b: Video) => b.likes - a.likes },
 } as const;
 type SortKey = keyof typeof SORTS;
+const SORT_ITEMS = (Object.keys(SORTS) as SortKey[]).map((value) => ({ value, label: SORTS[value].label }));
 
 // The list sits under the stats on the home page, so it starts short.
 const PAGE = 24;
@@ -44,18 +46,7 @@ export function VideoList({ videos }: { videos: Video[] }) {
           }}
           className="h-10 min-w-40 flex-1"
         />
-        <select
-          aria-label="Sort covers"
-          value={sort}
-          onChange={(e) => setSort(e.target.value as SortKey)}
-          className="h-10 rounded-4xl border border-transparent bg-card px-3 text-sm font-bold text-card-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring"
-        >
-          {Object.entries(SORTS).map(([key, s]) => (
-            <option key={key} value={key}>
-              {s.label}
-            </option>
-          ))}
-        </select>
+        <Select aria-label="Sort covers" value={sort} onValueChange={setSort} items={SORT_ITEMS} align="end" />
       </div>
       <p className="text-xs text-muted-foreground" aria-live="polite">
         {shown.length === videos.length ? `${videos.length} covers` : `${shown.length} of ${videos.length} covers`}

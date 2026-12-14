@@ -3,6 +3,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useState, useSyncExternalStore, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import {
   MAX_CALENDARS,
   MAX_WORK_BLOCKS,
@@ -20,6 +21,19 @@ const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Frid
 // Saved days count from Sunday (0), but weeks are shown from Monday.
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
 const NEW_BLOCK = { days: [1, 2, 3, 4, 5], start: "09:00", end: "18:00" };
+
+const TIME_STEP_MINUTES = 15;
+const TIMES = Array.from({ length: (24 * 60) / TIME_STEP_MINUTES }, (_, i) => toClock(i * TIME_STEP_MINUTES));
+const TIME_CLASS = "h-11 rounded-xl border-2 border-border bg-white";
+
+// Times saved before the list existed can fall between steps, so the saved one is kept.
+function timeItems(current: string) {
+  const times = TIMES.includes(current) ? TIMES : [...TIMES, current].sort();
+  return times.map((value) => {
+    const [h, m] = value.split(":");
+    return { value, label: `${Number(h) % 12 || 12}:${m} ${Number(h) < 12 ? "am" : "pm"}` };
+  });
+}
 
 type Draft = { key: number; days: number[]; start: string; end: string };
 
@@ -216,28 +230,20 @@ function SettingsForm({ google, work, onDone }: Props & { onDone: () => void }) 
                 })}
               </div>
               <div className="flex flex-wrap items-center gap-2 font-bold">
-                <label className="sr-only" htmlFor={`start-${b.key}`}>
-                  Start time for work time {i + 1}
-                </label>
-                <input
-                  id={`start-${b.key}`}
-                  type="time"
-                  required
+                <Select
+                  aria-label={`Start time for work time ${i + 1}`}
                   value={b.start}
-                  onChange={(e) => update(b.key, { start: e.target.value })}
-                  className="h-11 rounded-xl border-2 border-border bg-white px-3 font-extrabold outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+                  onValueChange={(start) => update(b.key, { start })}
+                  items={timeItems(b.start)}
+                  className={TIME_CLASS}
                 />
                 <span aria-hidden="true">to</span>
-                <label className="sr-only" htmlFor={`end-${b.key}`}>
-                  End time for work time {i + 1}
-                </label>
-                <input
-                  id={`end-${b.key}`}
-                  type="time"
-                  required
+                <Select
+                  aria-label={`End time for work time ${i + 1}`}
                   value={b.end}
-                  onChange={(e) => update(b.key, { end: e.target.value })}
-                  className="h-11 rounded-xl border-2 border-border bg-white px-3 font-extrabold outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+                  onValueChange={(end) => update(b.key, { end })}
+                  items={timeItems(b.end)}
+                  className={TIME_CLASS}
                 />
                 <Button
                   type="button"
