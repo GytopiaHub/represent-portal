@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useState, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ROLE_LABELS, ROLES, type Role } from "@/lib/roles";
+import { ASSIGNABLE_ROLES, ROLE_LABELS } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import type { MemberRow, MembersData } from "@/server/members/queries";
 import { approveMember, rejectRequest, setRole, type ActionResult } from "@/server/members/actions";
@@ -57,11 +57,17 @@ export function MembersTabs({ viewerId, requests, members }: MembersData) {
         className="rounded-2xl bg-card text-card-foreground shadow-[0_6px_0_var(--card-shadow)]"
       >
         {tab === "members" ? (
-          <ul>
-            {members.map((m) => (
-              <MemberItem key={m.id} member={m} isViewer={m.id === viewerId} />
-            ))}
-          </ul>
+          members.length === 0 ? (
+            <p className="p-4 text-center text-sm text-muted-foreground">
+              No members yet. People you approve show up here.
+            </p>
+          ) : (
+            <ul>
+              {members.map((m) => (
+                <MemberItem key={m.id} member={m} isViewer={m.id === viewerId} />
+              ))}
+            </ul>
+          )
         ) : requests.length === 0 ? (
           <p className="p-4 text-center text-sm text-muted-foreground">
             No requests right now. New sign-ins show up here.
@@ -106,7 +112,7 @@ function MemberItem({ member, isViewer }: { member: MemberRow; isViewer: boolean
   return (
     <Row member={member} error={error}>
       <div role="group" aria-label={`Role for ${member.name}`} className="flex rounded-4xl border border-border p-0.5">
-        {ROLES.map((r: Role) => (
+        {ASSIGNABLE_ROLES.map((r) => (
           <button
             key={r}
             type="button"

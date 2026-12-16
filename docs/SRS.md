@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 3.5 · **Date:** 2026-12-14 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 3.6 · **Date:** 2026-12-16 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v3.6:** New `superadmin` role (sections 6.4, 6.5) for the `BOOTSTRAP_ADMIN_EMAIL` account. It has every admin permission, is left out of the members list and can't be demoted by an admin. Only `db:seed` grants it, so production needs one seed run after this deploys.
 > - **v3.5:** Dropdowns use a themed `Select` (section 5.1) in place of the browser's own. Work hour times on the calendar page (section 6.6) are now dropdowns in 15 minute steps.
 > - **v3.4:** Weeks on the calendar page (section 6.6) start on Monday, in the month grid and in the work hours day buttons.
 > - **v3.3:** Free time on the calendar page (section 6.6) is counted between 9am and 10pm, in place of 8am to midnight. Busy times outside those hours still show.
@@ -74,7 +75,7 @@ A crew portal where members run song covers (crews, recruiting, scheduling), bro
 | `BETTER_AUTH_SECRET` | Signs session cookies. Generate with `openssl rand -base64 32`. Use a different value in each environment. |
 | `BETTER_AUTH_URL` | The app's own URL, e.g. `http://localhost:3000`. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth client of type Web application. Redirect URI: `<BETTER_AUTH_URL>/api/auth/callback/google`. |
-| `BOOTSTRAP_ADMIN_EMAIL` | Google email of the first admin. Only `npm run db:seed` reads it (section 6.5); the app never does. |
+| `BOOTSTRAP_ADMIN_EMAIL` | Google email of the superadmin. Only `npm run db:seed` reads it (section 6.5); the app never does. |
 | `YOUTUBE_CHANNEL_HANDLE` | Handle of the channel the dashboard reports on, e.g. `@Repres_ENT`. Resolved to the channel ID at runtime. If the handle is renamed on YouTube, update this. |
 
 ---
@@ -235,18 +236,19 @@ Every crew member signs in with Google, from the landing page (6.7). Every porta
 
 | Role | Who | Can do |
 |---|---|---|
-| `admin` | Crew leaders, and the app owner | Everything a member can, plus member management (6.5). |
+| `superadmin` | The app owner. One account, set by `db:seed` | Everything an admin can. Doesn't show on `/members`, and no admin can change their role. |
+| `admin` | Crew leaders | Everything a member can, plus member management (6.5). |
 | `member` | Everyone else on the crew | Sign in, see their profile, connect their own calendar and set their work hours (6.6). |
 
 **Joining:** anyone can sign in with Google. A new account becomes a `user` row with role `member` and status `pending`, and stays pending until an admin approves it on `/members` (6.5). Pending accounts see their profile with "Waiting for approval" and nothing else: `requireUser()` treats them as signed out.
 
-- `role` (`admin` or `member`) and `status` (`pending` or `approved`) are columns on `user` (Postgres enums `user_role` and `user_status`). Better Auth knows them as `user.additionalFields` with `input: false`, so a client can't pick its own role or status at sign-up.
+- `role` (`admin`, `member` or `superadmin`) and `status` (`pending` or `approved`) are columns on `user` (Postgres enums `user_role` and `user_status`). Better Auth knows them as `user.additionalFields` with `input: false`, so a client can't pick its own role or status at sign-up.
 - `getCurrentUser()` reads both from the session's user row on every request (no cookie cache), so an approval or role change takes effect on the next request.
-- `requireSignedIn()` sends signed-out visitors to `/`. `requireUser()` does the same, and also sends pending accounts to `/profile`. `requireAdmin()` does both, and sends approved members who aren't admins to `/profile`.
+- `requireSignedIn()` sends signed-out visitors to `/`. `requireUser()` does the same, and also sends pending accounts to `/profile`. `requireAdmin()` does both, and sends approved members who aren't an admin or the superadmin to `/profile`.
 - `src/proxy.ts` runs before any portal path and redirects to `/` when there is no Better Auth session cookie (`getSessionCookie`). It never reads the database, so a stale cookie or a pending account gets past it to the checks above.
-- The first admin comes from `db:seed` (6.5), because the repo is public and real emails can't be committed (SEC-4).
+- The superadmin comes from `db:seed` (6.5), because the repo is public and real emails can't be committed (SEC-4).
 
-**Setup** (`src/server/auth/auth.ts`): Better Auth with the Drizzle adapter, the Google provider (sign-in asks for `openid email profile` only; calendar access is asked for separately, see 6.6), `account.encryptOAuthTokens` (Google tokens are encrypted with `BETTER_AUTH_SECRET`; rows saved before it was turned on stay readable), `accountLinking.updateUserInfoOnLink` (so the seeded admin's first sign-in swaps the placeholder name for their Google name and photo) and the `nextCookies()` plugin. Endpoints are mounted at `/api/auth/*`. Sign-in and sign-out run in the browser through the Better Auth React client (`src/features/auth/auth-client.ts`).
+**Setup** (`src/server/auth/auth.ts`): Better Auth with the Drizzle adapter, the Google provider (sign-in asks for `openid email profile` only; calendar access is asked for separately, see 6.6), `account.encryptOAuthTokens` (Google tokens are encrypted with `BETTER_AUTH_SECRET`; rows saved before it was turned on stay readable), `accountLinking.updateUserInfoOnLink` (so the superadmin's first sign-in swaps the placeholder name for their Google name and photo) and the `nextCookies()` plugin. Endpoints are mounted at `/api/auth/*`. Sign-in and sign-out run in the browser through the Better Auth React client (`src/features/auth/auth-client.ts`).
 
 **Tables** (`src/db/schema/auth.ts`): Better Auth's core tables `user`, `session`, `account` and `verification`, with snake_case columns. The export names must stay as they are, because the adapter looks tables up by them.
 
@@ -264,18 +266,18 @@ The page reads the session at request time, so their content streams in behind `
 
 Admins approve people who ask to join and decide who else is an admin.
 
-**Seed:** `npm run db:seed` reads `BOOTSTRAP_ADMIN_EMAIL` and, in the same transaction as the groups, creates that user with role `admin`, status `approved`, email verified and the placeholder name "Admin". If the email already exists it is made an approved admin; other users are left alone, so the seed stays safe to re-run. It fails with a clear message if the variable is unset. On that person's first Google sign-in Better Auth finds the row by email and links the Google account to it (Google emails are verified and the row is marked verified). After `db:reset` and `db:seed` the bootstrap admin is the only user.
+**Seed:** `npm run db:seed` reads `BOOTSTRAP_ADMIN_EMAIL` and, in the same transaction as the groups, creates that user with role `superadmin`, status `approved`, email verified and the placeholder name "Admin". If the email already exists it is made the approved superadmin. Any other superadmin becomes a normal admin, so changing the email leaves no hidden account with full access. Other users are left alone, so the seed stays safe to re-run. It fails with a clear message if the variable is unset. On that person's first Google sign-in Better Auth finds the row by email and links the Google account to it (Google emails are verified and the row is marked verified). After `db:reset` and `db:seed` the superadmin is the only user. Deploys don't run the seed: on production, run it by hand once the code that knows the role is live.
 
-**Page:** `/members`, option C in `docs/ui/members.html`. Admins only: `listMembers()` calls `requireAdmin()`, which sends signed-out visitors to `/` and everyone else to `/profile`. Admins reach it from a Members tab in the nav, before Profile, which only approved admins see. The profile card has no link to it.
+**Page:** `/members`, option C in `docs/ui/members.html`. Admins and the superadmin only: `listMembers()` calls `requireAdmin()`, which sends signed-out visitors to `/` and everyone else to `/profile`. Admins reach it from a Members tab in the nav, before Profile, which only they see. The profile card has no link to it.
 
-- Two tabs. **Members** (left, open by default) lists approved users by name, each with photo, name, email and a Member / Admin toggle. The admin's own row says "(you)" and shows a role badge instead of the toggle. **Requests** (right) lists pending users oldest first with Reject and Approve, and shows a count when any are waiting. With none: "No requests right now. New sign-ins show up here."
+- Two tabs. **Members** (left, open by default) lists approved users by name, each with photo, name, email and a Member / Admin toggle. The admin's own row says "(you)" and shows a role badge instead of the toggle. The superadmin is left out of the list and its count for every viewer, themselves included. With nobody to list: "No members yet. People you approve show up here." **Requests** (right) lists pending users oldest first with Reject and Approve, and shows a count when any are waiting. With none: "No requests right now. New sign-ins show up here."
 - An action that fails shows its message under that row.
 
 **Actions** (`src/server/members/actions.ts`, server actions). Each calls `requireAdmin()` itself, because server actions can be called by direct POST. Each refreshes the page with `refresh()` on success.
 
 - `approveMember(id)`: pending to approved, as a member.
 - `rejectRequest(id)`: deletes the pending user, which cascades to their sessions and accounts. They can sign in again later to send a new request.
-- `setRole(id, role)`: changes an approved user's role. It refuses to change the caller's own role ("You can't change your own role. Ask another admin."), so an admin steps down only when another admin demotes them. In a transaction it locks every admin row (`select ... for update`) and refuses to demote the last admin: "The crew needs at least one admin. Make someone else an admin first." Locking means two admins demoting each other at once can't leave none.
+- `setRole(id, role)`: changes an approved user's role to `admin` or `member`; any other role is refused. The superadmin's id gets the same "has changed" message as an unknown account. It refuses to change the caller's own role ("You can't change your own role. Ask another admin."), so an admin steps down only when another admin demotes them. In a transaction it locks every admin and superadmin row (`select ... for update`) and refuses to demote the last admin: "The crew needs at least one admin. Make someone else an admin first." Locking means two admins demoting each other at once can't leave none. The superadmin counts as an admin here, so once one is seeded the last visible admin can be demoted.
 - If the row changed since the page loaded (already approved, rejected or gone), the action returns "That account has changed since the page loaded. Refresh and try again."
 - Removing an approved member is not supported yet.
 

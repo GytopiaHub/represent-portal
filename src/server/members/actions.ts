@@ -1,9 +1,9 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { db, user } from "@/db";
-import { ROLES, type Role } from "@/lib/roles";
+import { ASSIGNABLE_ROLES, type AssignableRole } from "@/lib/roles";
 import { requireAdmin } from "@/server/auth/session";
 
 export type ActionResult = { ok: true } | { ok: false; message: string };
@@ -38,28 +38,31 @@ export async function rejectRequest(userId: string): Promise<ActionResult> {
   return { ok: true };
 }
 
-export async function setRole(userId: string, role: Role): Promise<ActionResult> {
+export async function setRole(userId: string, role: AssignableRole): Promise<ActionResult> {
   const me = await requireAdmin();
-  if (!ROLES.includes(role)) return { ok: false, message: "Unknown role." };
+  if (!ASSIGNABLE_ROLES.includes(role)) return { ok: false, message: "Unknown role." };
   // Stepping down is for another admin to decide, so nobody demotes themselves by accident.
   if (userId === me.id) return { ok: false, message: "You can't change your own role. Ask another admin." };
 
   const result = await db.transaction(async (tx): Promise<ActionResult> => {
     // Lock every admin row so two admins demoting each other at the same time
-    // can't both pass the check and leave the crew with no admin.
+    // can't both pass the check and leave the crew with no admin. The superadmin
+    // counts, because they can always promote someone.
     const admins = await tx
       .select({ id: user.id })
       .from(user)
-      .where(and(eq(user.role, "admin"), eq(user.status, "approved")))
+      .where(and(inArray(user.role, ["admin", "superadmin"]), eq(user.status, "approved")))
       .for("update");
     const isAdmin = admins.some((a) => a.id === userId);
     if (role === "member" && isAdmin && admins.length === 1) {
       return { ok: false, message: "The crew needs at least one admin. Make someone else an admin first." };
     }
+    // A superadmin's id matches no row here, so the reply is the same as for an
+    // unknown account and doesn't reveal them.
     const rows = await tx
       .update(user)
       .set({ role })
-      .where(and(eq(user.id, userId), eq(user.status, "approved")))
+      .where(and(eq(user.id, userId), eq(user.status, "approved"), ne(user.role, "superadmin")))
       .returning({ id: user.id });
     return rows.length === 0 ? { ok: false, message: GONE } : { ok: true };
   });

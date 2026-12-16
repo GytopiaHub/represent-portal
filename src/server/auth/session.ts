@@ -2,7 +2,7 @@ import "server-only";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import type { Role, Status } from "@/lib/roles";
+import { isAdminRole, type Role, type Status } from "@/lib/roles";
 import { auth } from "./auth";
 
 export type CurrentUser = {
@@ -44,6 +44,6 @@ export async function requireUser(): Promise<CurrentUser> {
 
 export async function requireAdmin(): Promise<CurrentUser> {
   const user = await requireUser();
-  if (user.role !== "admin") redirect("/profile");
+  if (!isAdminRole(user.role)) redirect("/profile");
   return user;
 }

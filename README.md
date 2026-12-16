@@ -10,7 +10,7 @@ Stack: Next.js 16 (App Router, Cache Components) · Neon Postgres · Drizzle · 
 cp .env.example .env      # fill in DATABASE_URL and DEV_DB_ENDPOINT (development branch), the YouTube vars and the sign-in vars
 npm install
 npm run db:reset          # drops every table and enum, then runs the migrations (destructive, development only)
-npm run db:seed           # loads groups and the first admin (BOOTSTRAP_ADMIN_EMAIL); safe to re-run
+npm run db:seed           # loads groups and the superadmin (BOOTSTRAP_ADMIN_EMAIL); safe to re-run
 npm run dev
 ```
 
@@ -22,7 +22,7 @@ npm run dev
 
 1. In Google Cloud Console, create an OAuth client of type Web application. Add the redirect URI `http://localhost:3000/api/auth/callback/google`, plus `https://<your-domain>/api/auth/callback/google` for production.
 2. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `BETTER_AUTH_URL` and `BETTER_AUTH_SECRET` (`openssl rand -base64 32`).
-3. Set `BOOTSTRAP_ADMIN_EMAIL` to the first admin's Google email and run `npm run db:seed`. Anyone else signs in to ask to join, and an admin approves them on `/members` (SRS 6.4, 6.5).
+3. Set `BOOTSTRAP_ADMIN_EMAIL` to the superadmin's Google email and run `npm run db:seed`. The superadmin has full access, doesn't show on `/members` and can't be demoted there. For production, run the seed against the production branch once the deploy is live. Anyone else signs in to ask to join, and an admin approves them on `/members` (SRS 6.4, 6.5).
 4. For the calendar page (SRS 6.6): in the same Google Cloud project, enable the Google Calendar API. On the OAuth consent screen, add the scopes `https://www.googleapis.com/auth/calendar.calendarlist.readonly` and `https://www.googleapis.com/auth/calendar.events.freebusy`, and publish the app to Production. Leave it unverified: members see a one-time warning, and in Testing mode Google expires calendar access every 7 days.
 
 ## Project structure
@@ -60,4 +60,4 @@ Imports only point down: `app → features → components, lib` and `app, featur
 
 The live code keeps running on the new schema until the build finishes, so add first and remove later. See SRS NFR-7. Don't use `drizzle-kit push`: it changes the database without leaving a migration.
 
-Scripts: `db:generate` (write a migration from schema changes), `db:migrate` (apply migrations), `db:reset` (drop everything, then run the migrations; development only), `db:seed` (load groups and the first admin, safe to re-run), `db:studio`.
+Scripts: `db:generate` (write a migration from schema changes), `db:migrate` (apply migrations), `db:reset` (drop everything, then run the migrations; development only), `db:seed` (load groups and the superadmin, safe to re-run), `db:studio`.

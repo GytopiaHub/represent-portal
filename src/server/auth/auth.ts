@@ -28,7 +28,7 @@ export const auth = betterAuth({
     },
   },
   account: {
-    // db:seed creates the bootstrap admin before they ever sign in. Their first
+    // db:seed creates the superadmin before they ever sign in. Their first
     // Google sign-in links to that row by email, and this swaps the placeholder
     // name for their Google name and photo.
     accountLinking: { updateUserInfoOnLink: true },
