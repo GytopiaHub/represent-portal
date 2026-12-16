@@ -2,7 +2,7 @@
 // (SRS 6.5). Safe to run again, all in one transaction:
 // - groups are upserted by slug and each seeded group's members are replaced;
 //   groups not in the seed are left alone.
-// - the user with BOOTSTRAP_ADMIN_EMAIL is created, or made the approved
+// - the user with SUPERADMIN_EMAIL is created, or made the approved
 //   superadmin if they already exist. Any other superadmin becomes an admin, so
 //   changing the email leaves no hidden account behind. Other users are left alone.
 // The email comes from the environment because real emails can't be committed (SEC-4).
@@ -14,8 +14,8 @@ import { groupMembers, groups, user } from "../src/db/schema";
 import { seedGroups } from "../src/db/seed/groups";
 
 async function main() {
-  const adminEmail = process.env.BOOTSTRAP_ADMIN_EMAIL?.trim().toLowerCase();
-  if (!adminEmail) throw new Error("Set BOOTSTRAP_ADMIN_EMAIL in .env to the superadmin's Google email.");
+  const adminEmail = process.env.SUPERADMIN_EMAIL?.trim().toLowerCase();
+  if (!adminEmail) throw new Error("Set SUPERADMIN_EMAIL in .env to the superadmin's Google email.");
 
   // The Pool driver, because neon-http has no interactive transactions.
   const pool = new Pool({ connectionString: process.env.DATABASE_URL! });
