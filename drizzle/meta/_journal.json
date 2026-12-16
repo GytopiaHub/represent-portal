@@ -8,6 +8,13 @@
       "when": 1797253781663,
       "tag": "0000_baseline",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797430217408,
+      "tag": "0001_add_superadmin_role",
+      "breakpoints": true
     }
   ]
 }

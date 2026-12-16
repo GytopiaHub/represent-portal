@@ -1,3 +1,4 @@
+import { isAdminRole } from "@/lib/roles";
 import { getCurrentUser } from "@/server/auth/session";
 import { NavLink } from "./nav-link";
 
@@ -17,7 +18,7 @@ export async function MemberNavLinks() {
       <NavLink href="/calendar" icon="calendar">
         Calendar
       </NavLink>
-      {user.role === "admin" && (
+      {isAdminRole(user.role) && (
         <NavLink href="/members" icon="members">
           Members
         </NavLink>
