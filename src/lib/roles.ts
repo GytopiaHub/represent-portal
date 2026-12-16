@@ -16,6 +16,7 @@ export function isAdminRole(role: Role): boolean {
   return role === "admin" || role === "superadmin";
 }
 
-// A new Google account starts pending and can do nothing until an admin approves it.
+// Pending means no access: an account with no accepted invite, or one whose
+// person was moved to Past credits.
 export const STATUSES = ["pending", "approved"] as const;
 export type Status = (typeof STATUSES)[number];

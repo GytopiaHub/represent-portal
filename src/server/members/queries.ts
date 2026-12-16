@@ -1,42 +1,71 @@
 import "server-only";
-import { and, asc, eq, ne } from "drizzle-orm";
-import { db, user } from "@/db";
+import { and, asc, eq, isNull, ne } from "drizzle-orm";
+import { crew, db, user } from "@/db";
+import type { CrewList, CrewState } from "@/lib/crew";
 import type { Role } from "@/lib/roles";
 import { requireAdmin } from "@/server/auth/session";
 
-export type MemberRow = {
-  id: string;
+export type CrewRow = {
+  id: number;
   name: string;
-  email: string;
-  image: string | null;
-  role: Role;
-  createdAt: Date;
+  instagram: string | null;
+  list: CrewList;
+  state: CrewState;
+  // The linked account's email, or the invited one.
+  email: string | null;
+  inviteUrl: string | null;
+  inviteExpiresAt: Date | null;
+  account: { id: string; image: string | null; role: Role } | null;
+  isViewer: boolean;
 };
 
-// viewerId marks the admin's own row as "(you)".
-export type MembersData = { viewerId: string; requests: MemberRow[]; members: MemberRow[] };
+// unlinked: accounts that can use the portal but have no crew row yet.
+export type MembersData = { people: CrewRow[]; unlinked: { id: string; name: string; email: string }[] };
 
-const columns = {
-  id: user.id,
-  name: user.name,
-  email: user.email,
-  image: user.image,
-  role: user.role,
-  createdAt: user.createdAt,
-};
-
-// Not cached: it reads the session, and admins expect to see a request the
-// moment it arrives. The superadmin is left out for every viewer (SRS 6.5), so
-// the browser never receives their row.
-export async function listMembers(): Promise<MembersData> {
+// Not cached: it reads the session, and admins expect to see an accepted
+// invite straight away. The superadmin is left out for every viewer (SRS 6.5),
+// so the browser never receives their row.
+export async function listCrew(): Promise<MembersData> {
   const viewer = await requireAdmin();
-  const [requests, members] = await Promise.all([
-    db.select(columns).from(user).where(eq(user.status, "pending")).orderBy(asc(user.createdAt)),
+  const [rows, unlinked] = await Promise.all([
     db
-      .select(columns)
+      .select({ crew, email: user.email, image: user.image, role: user.role })
+      .from(crew)
+      .leftJoin(user, eq(user.id, crew.userId))
+      .orderBy(asc(crew.name), asc(crew.id)),
+    db
+      .select({ id: user.id, name: user.name, email: user.email })
       .from(user)
-      .where(and(eq(user.status, "approved"), ne(user.role, "superadmin")))
+      .leftJoin(crew, eq(crew.userId, user.id))
+      .where(and(eq(user.status, "approved"), ne(user.role, "superadmin"), isNull(crew.id)))
       .orderBy(asc(user.name)),
   ]);
-  return { viewerId: viewer.id, requests, members };
+  const now = Date.now();
+  const people = rows.map(({ crew: c, email, image, role }): CrewRow => {
+    const state: CrewState = c.userId
+      ? "linked"
+      : !c.inviteEmail
+        ? "none"
+        : !c.inviteExpiresAt
+          ? "assigned"
+          : c.inviteExpiresAt.getTime() > now
+            ? "invited"
+            : "expired";
+    return {
+      id: c.id,
+      name: c.name,
+      instagram: c.instagram,
+      list: c.list,
+      state,
+      email: email ?? c.inviteEmail,
+      inviteUrl:
+        state === "invited" && c.inviteToken
+          ? new URL(`/invite/${c.inviteToken}`, process.env.BETTER_AUTH_URL).toString()
+          : null,
+      inviteExpiresAt: c.inviteExpiresAt,
+      account: c.userId && role ? { id: c.userId, image, role } : null,
+      isViewer: c.userId === viewer.id,
+    };
+  });
+  return { people, unlinked };
 }

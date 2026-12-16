@@ -1,7 +1,7 @@
-import { listMembers } from "@/server/members/queries";
-import { MembersTabs } from "./members-tabs";
+import { listCrew } from "@/server/members/queries";
+import { CrewBrowser } from "./crew-browser";
 
 export async function Members() {
-  const data = await listMembers();
-  return <MembersTabs {...data} />;
+  const data = await listCrew();
+  return <CrewBrowser {...data} />;
 }

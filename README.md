@@ -22,8 +22,20 @@ npm run dev
 
 1. In Google Cloud Console, create an OAuth client of type Web application. Add the redirect URI `http://localhost:3000/api/auth/callback/google`, plus `https://<your-domain>/api/auth/callback/google` for production.
 2. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `BETTER_AUTH_URL` and `BETTER_AUTH_SECRET` (`openssl rand -base64 32`).
-3. Set `SUPERADMIN_EMAIL` to the superadmin's Google email and run `npm run db:seed`. The superadmin has full access, doesn't show on `/members` and can't be demoted there. For production, run the seed against the production branch once the deploy is live. Anyone else signs in to ask to join, and an admin approves them on `/members` (SRS 6.4, 6.5).
+3. Set `SUPERADMIN_EMAIL` to the superadmin's Google email and run `npm run db:seed`. The superadmin has full access, doesn't show on `/members` and can't be demoted there. For production, run the seed against the production branch once the deploy is live. Everyone else needs an invite link, which admins make on `/members` (SRS 6.4, 6.5).
 4. For the calendar page (SRS 6.6): in the same Google Cloud project, enable the Google Calendar API. On the OAuth consent screen, add the scopes `https://www.googleapis.com/auth/calendar.calendarlist.readonly` and `https://www.googleapis.com/auth/calendar.events.freebusy`, and publish the app to Production. Leave it unverified: members see a one-time warning, and in Testing mode Google expires calendar access every 7 days.
+
+### Crew list
+
+`/members` lists everyone credited on the channel. Their names, handles and emails are personal data and this repo is public, so the starting list is a JSON file kept outside the repo. `scripts/import-crew.ts` describes its shape.
+
+```bash
+npm run crew:import -- <path to crew.json>
+```
+
+It prints the database and the counts first, and needs `--production` for anything but the development branch. Once the list has people in it, a second run changes nothing. `--merge` adds only the people who are missing. For production, run it once the deploy is live, with `DATABASE_URL` set to the production branch for that one command. After that, admins manage the list on `/members`.
+
+To add someone to the portal, open them on `/members`, enter their Google email and send them the link. The portal doesn't send email.
 
 ## Project structure
 
@@ -35,7 +47,7 @@ src/
   server/              the only code that touches the database or secret-keyed APIs (SEC-1)
   db/                  Drizzle client, schema/ (one file per domain) and seed/ (reference data)
   lib/                 framework-free helpers usable anywhere
-scripts/               db:reset, db:seed, the Vercel build
+scripts/               db:reset, db:seed, crew:import, the Vercel build
 drizzle/               generated SQL migrations; commit them, never edit one that has been merged
 docs/                  SRS.md (requirements); ui/<page>.html: UI options per page
 ```
@@ -60,4 +72,4 @@ Imports only point down: `app → features → components, lib` and `app, featur
 
 The live code keeps running on the new schema until the build finishes, so add first and remove later. See SRS NFR-7. Don't use `drizzle-kit push`: it changes the database without leaving a migration.
 
-Scripts: `db:generate` (write a migration from schema changes), `db:migrate` (apply migrations), `db:reset` (drop everything, then run the migrations; development only), `db:seed` (load groups and the superadmin, safe to re-run), `db:studio`.
+Scripts: `db:generate` (write a migration from schema changes), `db:migrate` (apply migrations), `db:reset` (drop everything, then run the migrations; development only), `db:seed` (load groups and the superadmin, safe to re-run), `crew:import` (load the crew list from a private file), `db:studio`.
