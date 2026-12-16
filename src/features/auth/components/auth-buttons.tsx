@@ -5,28 +5,30 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { authClient } from "../auth-client";
+import { GOOGLE_REDIRECT_ERROR, useGoogleRedirect } from "../use-google-redirect";
 
 export function SignInButton({ className }: { className?: string }) {
-  const [pending, setPending] = useState(false);
+  const { pending, failed, start } = useGoogleRedirect((fetchOptions) =>
+    authClient.signIn.social({
+      provider: "google",
+      // Pending accounts are sent on from the dashboard to /profile.
+      callbackURL: "/dashboard",
+      errorCallbackURL: "/",
+      fetchOptions,
+    }),
+  );
   return (
-    <Button
-      className={cn("h-11 font-bold", className)}
-      disabled={pending}
-      onClick={async () => {
-        setPending(true);
-        // On success the browser leaves for Google, so only a failure lands here.
-        const { error } = await authClient.signIn.social({
-          provider: "google",
-          // Pending accounts are sent on from the dashboard to /profile.
-          callbackURL: "/dashboard",
-          errorCallbackURL: "/",
-        });
-        if (error) setPending(false);
-      }}
-    >
-      <GoogleMark />
-      {pending ? "Opening Google..." : "Log in with Google"}
-    </Button>
+    <div className="flex flex-col gap-2">
+      <Button className={cn("h-11 font-bold", className)} disabled={pending} onClick={start}>
+        <GoogleMark />
+        {pending ? "Opening Google..." : "Log in with Google"}
+      </Button>
+      {failed && (
+        <p role="alert" className="w-0 min-w-full text-sm font-semibold">
+          {GOOGLE_REDIRECT_ERROR}
+        </p>
+      )}
+    </div>
   );
 }
 

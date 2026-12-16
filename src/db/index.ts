@@ -3,7 +3,7 @@ import { drizzle } from "drizzle-orm/neon-serverless";
 import * as schema from "@/db/schema";
 
 // The WebSocket (Pool) driver rather than neon-http, because several auth
-// rules need real interactive transactions (bootstrap admin, last-admin guard).
+// rules need real interactive transactions (superadmin seed, last-admin guard).
 // Node 22+ provides a global WebSocket, so no `ws` shim is required.
 const globalForDb = globalThis as unknown as { pool?: Pool };
 const pool =

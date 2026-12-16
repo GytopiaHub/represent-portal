@@ -10,19 +10,19 @@ Stack: Next.js 16 (App Router, Cache Components) · Neon Postgres · Drizzle · 
 cp .env.example .env      # fill in DATABASE_URL and DEV_DB_ENDPOINT (development branch), the YouTube vars and the sign-in vars
 npm install
 npm run db:reset          # drops every table and enum, then runs the migrations (destructive, development only)
-npm run db:seed           # loads groups and the superadmin (BOOTSTRAP_ADMIN_EMAIL); safe to re-run
+npm run db:seed           # loads groups and the superadmin (SUPERADMIN_EMAIL); safe to re-run
 npm run dev
 ```
 
 ## Environment
 
-`DATABASE_URL` and `DEV_DB_ENDPOINT` (the Neon `development` branch), `YOUTUBE_API_KEY` and `YOUTUBE_CHANNEL_HANDLE` (the channel dashboard at `/dashboard`, and the YouTube link on the landing page), and the sign-in variables below. See [.env.example](.env.example) and SRS section 2.2. In production, set them in Vercel, except `DEV_DB_ENDPOINT` and `BOOTSTRAP_ADMIN_EMAIL`, which only local scripts read. Vercel's Production `DATABASE_URL` is the production branch and its Preview `DATABASE_URL` is the `development` branch. Vercel also needs access to System Environment Variables turned on, because the build reads `VERCEL_ENV`.
+`DATABASE_URL` and `DEV_DB_ENDPOINT` (the Neon `development` branch), `YOUTUBE_API_KEY` and `YOUTUBE_CHANNEL_HANDLE` (the channel dashboard at `/dashboard`, and the YouTube link on the landing page), and the sign-in variables below. See [.env.example](.env.example) and SRS section 2.2. In production, set them in Vercel, except `DEV_DB_ENDPOINT` and `SUPERADMIN_EMAIL`, which only local scripts read. Vercel's Production `DATABASE_URL` is the production branch and its Preview `DATABASE_URL` is the `development` branch. Vercel also needs access to System Environment Variables turned on, because the build reads `VERCEL_ENV`.
 
 ### Google sign-in
 
 1. In Google Cloud Console, create an OAuth client of type Web application. Add the redirect URI `http://localhost:3000/api/auth/callback/google`, plus `https://<your-domain>/api/auth/callback/google` for production.
 2. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `BETTER_AUTH_URL` and `BETTER_AUTH_SECRET` (`openssl rand -base64 32`).
-3. Set `BOOTSTRAP_ADMIN_EMAIL` to the superadmin's Google email and run `npm run db:seed`. The superadmin has full access, doesn't show on `/members` and can't be demoted there. For production, run the seed against the production branch once the deploy is live. Anyone else signs in to ask to join, and an admin approves them on `/members` (SRS 6.4, 6.5).
+3. Set `SUPERADMIN_EMAIL` to the superadmin's Google email and run `npm run db:seed`. The superadmin has full access, doesn't show on `/members` and can't be demoted there. For production, run the seed against the production branch once the deploy is live. Anyone else signs in to ask to join, and an admin approves them on `/members` (SRS 6.4, 6.5).
 4. For the calendar page (SRS 6.6): in the same Google Cloud project, enable the Google Calendar API. On the OAuth consent screen, add the scopes `https://www.googleapis.com/auth/calendar.calendarlist.readonly` and `https://www.googleapis.com/auth/calendar.events.freebusy`, and publish the app to Production. Leave it unverified: members see a one-time warning, and in Testing mode Google expires calendar access every 7 days.
 
 ## Project structure

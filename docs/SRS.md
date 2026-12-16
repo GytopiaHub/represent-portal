@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 3.6 · **Date:** 2026-12-16 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 3.7 · **Date:** 2026-12-16 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v3.7:** `BOOTSTRAP_ADMIN_EMAIL` is now `SUPERADMIN_EMAIL`, to match the role. The Google buttons on the landing page (section 6.7) and calendar page (section 6.6) work again after a failed or slow request, or after pressing Back from Google.
 > - **v3.6:** New `superadmin` role (sections 6.4, 6.5) for the `BOOTSTRAP_ADMIN_EMAIL` account. It has every admin permission, is left out of the members list and can't be demoted by an admin. Only `db:seed` grants it, so production needs one seed run after this deploys.
 > - **v3.5:** Dropdowns use a themed `Select` (section 5.1) in place of the browser's own. Work hour times on the calendar page (section 6.6) are now dropdowns in 15 minute steps.
 > - **v3.4:** Weeks on the calendar page (section 6.6) start on Monday, in the month grid and in the work hours day buttons.
@@ -75,7 +76,7 @@ A crew portal where members run song covers (crews, recruiting, scheduling), bro
 | `BETTER_AUTH_SECRET` | Signs session cookies. Generate with `openssl rand -base64 32`. Use a different value in each environment. |
 | `BETTER_AUTH_URL` | The app's own URL, e.g. `http://localhost:3000`. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth client of type Web application. Redirect URI: `<BETTER_AUTH_URL>/api/auth/callback/google`. |
-| `BOOTSTRAP_ADMIN_EMAIL` | Google email of the superadmin. Only `npm run db:seed` reads it (section 6.5); the app never does. |
+| `SUPERADMIN_EMAIL` | Google email of the superadmin. Only `npm run db:seed` reads it (section 6.5); the app never does. |
 | `YOUTUBE_CHANNEL_HANDLE` | Handle of the channel the dashboard reports on, e.g. `@Repres_ENT`. Resolved to the channel ID at runtime. If the handle is renamed on YouTube, update this. |
 
 ---
@@ -266,7 +267,7 @@ The page reads the session at request time, so their content streams in behind `
 
 Admins approve people who ask to join and decide who else is an admin.
 
-**Seed:** `npm run db:seed` reads `BOOTSTRAP_ADMIN_EMAIL` and, in the same transaction as the groups, creates that user with role `superadmin`, status `approved`, email verified and the placeholder name "Admin". If the email already exists it is made the approved superadmin. Any other superadmin becomes a normal admin, so changing the email leaves no hidden account with full access. Other users are left alone, so the seed stays safe to re-run. It fails with a clear message if the variable is unset. On that person's first Google sign-in Better Auth finds the row by email and links the Google account to it (Google emails are verified and the row is marked verified). After `db:reset` and `db:seed` the superadmin is the only user. Deploys don't run the seed: on production, run it by hand once the code that knows the role is live.
+**Seed:** `npm run db:seed` reads `SUPERADMIN_EMAIL` and, in the same transaction as the groups, creates that user with role `superadmin`, status `approved`, email verified and the placeholder name "Admin". If the email already exists it is made the approved superadmin. Any other superadmin becomes a normal admin, so changing the email leaves no hidden account with full access. Other users are left alone, so the seed stays safe to re-run. It fails with a clear message if the variable is unset. On that person's first Google sign-in Better Auth finds the row by email and links the Google account to it (Google emails are verified and the row is marked verified). After `db:reset` and `db:seed` the superadmin is the only user. Deploys don't run the seed: on production, run it by hand once the code that knows the role is live.
 
 **Page:** `/members`, option C in `docs/ui/members.html`. Admins and the superadmin only: `listMembers()` calls `requireAdmin()`, which sends signed-out visitors to `/` and everyone else to `/profile`. Admins reach it from a Members tab in the nav, before Profile, which only they see. The profile card has no link to it.
 
@@ -290,7 +291,7 @@ Each approved member sees when they're busy and free over the next 365 days. Bus
 - the scopes in `CALENDAR_SCOPES` (`src/lib/calendar.ts`): `https://www.googleapis.com/auth/calendar.calendarlist.readonly` ("See the list of Google calendars you're subscribed to") and `https://www.googleapis.com/auth/calendar.events.freebusy` ("See the availability on Google calendars you have access to"). `calendar.events.freebusy` is used rather than `calendar.freebusy`, which only covers the member's own calendars, so shared calendars can count too ([Calendar API scopes](https://developers.google.com/workspace/calendar/api/auth));
 - `access_type=offline` and `prompt=consent`, so Google returns a refresh token and busy times keep loading after the first hour.
 
-Google returns them to `/calendar`. Better Auth merges the scopes into the `account` row and keeps them on later sign-ins. If Google refuses or they cancel, they land on `/calendar?error=connect` and see "Didn't connect."
+Google returns them to `/calendar`. Better Auth merges the scopes into the `account` row and keeps them on later sign-ins. If Google refuses or they cancel, they land on `/calendar?error=connect` and see "Didn't connect." If the button can't get Google's link within 15 seconds, it works again and says so, as on the landing page (6.7).
 
 Members who connected before v2.14 hold only `calendar.events.readonly`. They see "Connect again to pick calendars" until they grant the new scopes. The old scope stays on their account until they remove it in Google; the app no longer uses it.
 
@@ -346,6 +347,7 @@ The public page at `/`, for anyone who finds the crew. It shows no portal data.
 - The logo with the sun rays and a heart doodled around it (outside its box, clear of the text), the RepresENT wordmark in Gaegu with the squiggle under it, and "A K-pop dance cover crew. We learn it, film it and post it."
 - Two buttons, stacked on phones and side by side from `md`: Log in with Google (mustard) and Watch on YouTube (outlined), which links to `https://www.youtube.com/@<YOUTUBE_CHANNEL_HANDLE>` and is hidden when the variable is unset.
 - Signed out: "New to the crew? Log in with Google to ask to join." under the buttons. With any `?error=`: "Can't sign in. Sign-in didn't work. Try again." above them.
+- If the login button can't get Google's link within 15 seconds, it works again with "Couldn't open Google. Check your connection and try again." under it. Pressing Back from Google also makes it work again. Both Google buttons share `src/features/auth/use-google-redirect.ts`.
 - Signed in (approved or pending): "Signed in as <name>", and Open the portal (a link to `/dashboard`) in place of the login button.
 - A footer line: "RepresENT · K-pop dance covers · Crew portal for members only".
 
