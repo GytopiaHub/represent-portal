@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 3.7 · **Date:** 2026-12-16 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 3.8 · **Date:** 2026-12-16 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v3.8:** Joining is by invite (sections 6.4, 6.5, 6.8). A new `crew` table lists everyone credited on the channel, each with an Instagram name that an admin can link to one Google account through an invite link. Members and Past credits replace the Members and Requests tabs, and uninvited Google accounts can no longer sign up. `npm run crew:import` loads the starting list from a private file, so production needs one run after this deploys. UI option E chosen in `docs/ui/members-v2.html`.
 > - **v3.7:** `BOOTSTRAP_ADMIN_EMAIL` is now `SUPERADMIN_EMAIL`, to match the role. The Google buttons on the landing page (section 6.7) and calendar page (section 6.6) work again after a failed or slow request, or after pressing Back from Google.
 > - **v3.6:** New `superadmin` role (sections 6.4, 6.5) for the `BOOTSTRAP_ADMIN_EMAIL` account. It has every admin permission, is left out of the members list and can't be demoted by an admin. Only `db:seed` grants it, so production needs one seed run after this deploys.
 > - **v3.5:** Dropdowns use a themed `Select` (section 5.1) in place of the browser's own. Work hour times on the calendar page (section 6.6) are now dropdowns in 15 minute steps.
@@ -136,6 +137,7 @@ app/(portal)/groups/page.tsx     Groups, approved members (6.3)
 app/(portal)/profile/page.tsx    Profile, any signed-in account (6.4)
 app/(portal)/members/page.tsx    Member management, admins only (6.5)
 app/(portal)/calendar/page.tsx   Your busy and free time, approved members (6.6)
+app/invite/[token]/page.tsx      Accept an invite, public (6.8)
 app/api/auth/[...all]/route.ts   Better Auth endpoints (6.4)
 proxy.ts                         Cookie-only redirect of portal paths to / (SEC-1)
 ```
@@ -238,13 +240,18 @@ Every crew member signs in with Google, from the landing page (6.7). Every porta
 | Role | Who | Can do |
 |---|---|---|
 | `superadmin` | The app owner. One account, set by `db:seed` | Everything an admin can. Doesn't show on `/members`, and no admin can change their role. |
-| `admin` | Crew leaders | Everything a member can, plus member management (6.5). |
+| `admin` | Crew leaders | Everything a member can, plus the crew list and invites (6.5). |
 | `member` | Everyone else on the crew | Sign in, see their profile, connect their own calendar and set their work hours (6.6). |
 
-**Joining:** anyone can sign in with Google. A new account becomes a `user` row with role `member` and status `pending`, and stays pending until an admin approves it on `/members` (6.5). Pending accounts see their profile with "Waiting for approval" and nothing else: `requireUser()` treats them as signed out.
+**Joining:** by invite only. An admin enters a person's Google email on `/members` (6.5) and sends them the link it makes (6.8).
+
+- `user.validateUserInfo` in `auth.ts` refuses to create an account unless the Google-verified email has a live invite. The sign-in returns to the page it started from with `?error=not_invited`, and nothing is stored.
+- Every sign-in runs `acceptInvite()` (`src/server/members/invites.ts`) from the `session.create.before` hook. If the account's email has a live invite, it links the account to that crew row, clears the invite and sets the status to `approved`. Signing in from the landing page works as well as from the link.
+- The email decides who can accept, never the link, so a forwarded link is no use to another account.
+- `status` is the access switch. `pending` means no access: an account from before invites that was never approved, or one whose person was moved to Past credits. Pending accounts see their profile with "No access" and nothing else: `requireUser()` sends them there.
 
 - `role` (`admin`, `member` or `superadmin`) and `status` (`pending` or `approved`) are columns on `user` (Postgres enums `user_role` and `user_status`). Better Auth knows them as `user.additionalFields` with `input: false`, so a client can't pick its own role or status at sign-up.
-- `getCurrentUser()` reads both from the session's user row on every request (no cookie cache), so an approval or role change takes effect on the next request.
+- `getCurrentUser()` reads both from the session's user row on every request (no cookie cache), so a status or role change takes effect on the next request.
 - `requireSignedIn()` sends signed-out visitors to `/`. `requireUser()` does the same, and also sends pending accounts to `/profile`. `requireAdmin()` does both, and sends approved members who aren't an admin or the superadmin to `/profile`.
 - `src/proxy.ts` runs before any portal path and redirects to `/` when there is no Better Auth session cookie (`getSessionCookie`). It never reads the database, so a stale cookie or a pending account gets past it to the checks above.
 - The superadmin comes from `db:seed` (6.5), because the repo is public and real emails can't be committed (SEC-4).
@@ -253,34 +260,47 @@ Every crew member signs in with Google, from the landing page (6.7). Every porta
 
 **Tables** (`src/db/schema/auth.ts`): Better Auth's core tables `user`, `session`, `account` and `verification`, with snake_case columns. The export names must stay as they are, because the adapter looks tables up by them.
 
-**Sign-in:** the Log in with Google button on the landing page (6.7). Google returns to `/dashboard`, which sends pending accounts on to `/profile`. A failed sign-in returns to `/?error=...` (both the client's `errorCallbackURL` and the server's `onAPIError.errorURL`).
+**Sign-in:** the Log in with Google button on the landing page (6.7). Google returns to `/dashboard`, which sends pending accounts on to `/profile`. A failed sign-in returns to `/?error=...`, or to the invite page when it started there (both the client's `errorCallbackURL` and the server's `onAPIError.errorURL`).
 
 **Page:** `/profile`, a centred card (option A in `docs/ui/login.html`). Signed-out visitors are sent to `/`.
 
 - Signed in: the Google photo (or the name's initial), name, email, role and a Sign out button. Signing out goes to the landing page.
-- Pending: the same card with "Waiting for approval" in place of the role and a line saying to refresh once an admin approves.
+- Pending: the same card with "No access" in place of the role and a line saying to ask a crew admin for an invite.
 - `/login` is a permanent redirect to `/` in `next.config.ts`, so old links still work.
 
 The page reads the session at request time, so their content streams in behind `<Suspense>` with a skeleton (Cache Components).
 
 ### 6.5 Member management
 
-Admins approve people who ask to join and decide who else is an admin.
+Admins keep the crew list, invite people to the portal and decide who else is an admin.
 
 **Seed:** `npm run db:seed` reads `SUPERADMIN_EMAIL` and, in the same transaction as the groups, creates that user with role `superadmin`, status `approved`, email verified and the placeholder name "Admin". If the email already exists it is made the approved superadmin. Any other superadmin becomes a normal admin, so changing the email leaves no hidden account with full access. Other users are left alone, so the seed stays safe to re-run. It fails with a clear message if the variable is unset. On that person's first Google sign-in Better Auth finds the row by email and links the Google account to it (Google emails are verified and the row is marked verified). After `db:reset` and `db:seed` the superadmin is the only user. Deploys don't run the seed: on production, run it by hand once the code that knows the role is live.
 
-**Page:** `/members`, option C in `docs/ui/members.html`. Admins and the superadmin only: `listMembers()` calls `requireAdmin()`, which sends signed-out visitors to `/` and everyone else to `/profile`. Admins reach it from a Members tab in the nav, before Profile, which only they see. The profile card has no link to it.
+**Data:** `crew` (`src/db/schema/crew.ts`), one row per Instagram name credited on the channel, so someone who changed handles can have several. Columns: `name`, `instagram` (lowercase, no @, unique, null if they have none), `list` (`members` or `past`), `user_id` (the linked account, unique) and the invite: `invite_email` (unique), `invite_token` and `invite_expires_at`. One account links to one person. Deleting an account leaves its crew row, unlinked.
 
-- Two tabs. **Members** (left, open by default) lists approved users by name, each with photo, name, email and a Member / Admin toggle. The admin's own row says "(you)" and shows a role badge instead of the toggle. The superadmin is left out of the list and its count for every viewer, themselves included. With nobody to list: "No members yet. People you approve show up here." **Requests** (right) lists pending users oldest first with Reject and Approve, and shows a count when any are waiting. With none: "No requests right now. New sign-ins show up here."
-- An action that fails shows its message under that row.
+**Import:** `npm run crew:import -- <file>` loads the starting list from a JSON file kept outside the repo, because it holds real names, handles and emails (SEC-4). It prints the database and counts, refuses any database but `development` without `--production`, and runs in one transaction. A person's optional `email` links and approves an existing account, or is reserved until that account first signs in, with no link or expiry. Once the table has rows a second run changes nothing; `--merge` adds people whose handle (or name, if they have no handle) is missing. Nobody's role changes.
 
-**Actions** (`src/server/members/actions.ts`, server actions). Each calls `requireAdmin()` itself, because server actions can be called by direct POST. Each refreshes the page with `refresh()` on success.
+**Page:** `/members`, option E in `docs/ui/members-v2.html`. Admins and the superadmin only: `listCrew()` calls `requireAdmin()`, which sends signed-out visitors to `/` and everyone else to `/profile`. Admins reach it from a Members tab in the nav, before Profile, which only they see.
 
-- `approveMember(id)`: pending to approved, as a member.
-- `rejectRequest(id)`: deletes the pending user, which cascades to their sessions and accounts. They can sign in again later to send a new request.
-- `setRole(id, role)`: changes an approved user's role to `admin` or `member`; any other role is refused. The superadmin's id gets the same "has changed" message as an unknown account. It refuses to change the caller's own role ("You can't change your own role. Ask another admin."), so an admin steps down only when another admin demotes them. In a transaction it locks every admin and superadmin row (`select ... for update`) and refuses to demote the last admin: "The crew needs at least one admin. Make someone else an admin first." Locking means two admins demoting each other at once can't leave none. The superadmin counts as an admin here, so once one is seeded the last visible admin can be demoted.
-- If the row changed since the page loaded (already approved, rejected or gone), the action returns "That account has changed since the page loaded. Refresh and try again."
-- Removing an approved member is not supported yet.
+- Two tabs with counts. **Members** (open by default) is the crew. **Past credits** is people who appeared on the channel but aren't in the crew; they can't use the portal or be invited until they're moved to Members.
+- Search by name or Instagram. Each row shows the photo or initial, name, handle and a state: Not invited, Invited, Invite expired, Assigned (an email reserved by the import) or Linked.
+- Picking a row opens that person's controls: in a panel beside the list from 1024 px, in a bottom sheet below that. Depending on the state they are an email field and Create invite link; the link with its end date, Copy link, New link and Cancel invite; or the Google email and the Member / Admin toggle. Edit and the move button are always at the foot. Moving someone who is linked or invited asks first.
+- The admin's own row says "(you)", with a role badge in place of the toggle and no move button.
+- **Add person** adds a name and optional Instagram to Members.
+- Approved accounts with no crew row are listed at the top as "Not linked to anyone yet". The superadmin is left out of that list, and can't be put on the crew list.
+- An action that fails shows its message with that person.
+
+**Actions** (`src/server/members/actions.ts`, server actions). Each calls `requireAdmin()` and checks its input itself, because server actions can be called by direct POST. Each refreshes the page with `refresh()` on success. The input rules are in `src/lib/crew.ts`.
+
+- `savePerson(id, input)`: adds (`id` null) or edits. Takes a handle with or without @, or a profile link. A handle already on either list is refused.
+- `createInvite(id, email)`: makes a random link that lasts 14 days. An email already invited for someone else, or whose account is already linked, is refused with that person's name. An approved account with no crew row is linked at once, with no link to send.
+- `renewInvite(id)`: a new link and expiry; the old link stops working. `cancelInvite(id)` clears the invite.
+- `moveToPast(id)`: cancels any invite. If the person is linked, their account goes back to `pending` and is signed out everywhere, but stays linked. Refuses the caller's own row and the last admin.
+- `moveToMembers(id)`: gives a linked account its access back.
+- `setRole(id, role)`: changes an approved user's role to `admin` or `member`; any other role is refused. The superadmin's id gets the same "has changed" message as an unknown account. It refuses to change the caller's own role ("You can't change your own role. Ask another admin."), so an admin steps down only when another admin demotes them.
+- Demoting or moving an admin locks every admin and superadmin row (`select ... for update`) and refuses the last one: "The crew needs at least one admin. Make someone else an admin first." Locking means two admins removing each other at once can't leave none. The superadmin counts as an admin here.
+- If the row changed since the page loaded, the action returns "This person has changed since the page loaded. Refresh and try again."
+- Deleting a person, and unlinking an account from the wrong person, are not supported yet.
 
 ### 6.6 Calendar
 
@@ -346,9 +366,17 @@ The public page at `/`, for anyone who finds the crew. It shows no portal data.
 
 - The logo with the sun rays and a heart doodled around it (outside its box, clear of the text), the RepresENT wordmark in Gaegu with the squiggle under it, and "A K-pop dance cover crew. We learn it, film it and post it."
 - Two buttons, stacked on phones and side by side from `md`: Log in with Google (mustard) and Watch on YouTube (outlined), which links to `https://www.youtube.com/@<YOUTUBE_CHANNEL_HANDLE>` and is hidden when the variable is unset.
-- Signed out: "New to the crew? Log in with Google to ask to join." under the buttons. With any `?error=`: "Can't sign in. Sign-in didn't work. Try again." above them.
+- Signed out: "In the crew? Ask an admin for an invite link, then log in with Google." under the buttons. With any `?error=`: "Can't sign in. Sign-in didn't work. Try again." above them, or for `not_invited`, that the Google account hasn't been invited and to use the invited one or ask an admin.
 - If the login button can't get Google's link within 15 seconds, it works again with "Couldn't open Google. Check your connection and try again." under it. Pressing Back from Google also makes it work again. Both Google buttons share `src/features/auth/use-google-redirect.ts`.
 - Signed in (approved or pending): "Signed in as <name>", and Open the portal (a link to `/dashboard`) in place of the login button.
 - A footer line: "RepresENT · K-pop dance covers · Crew portal for members only".
 
 **Rendering:** everything but the buttons is in the static shell. The buttons read the session and `searchParams`, so they stream in behind `<Suspense>`, with the signed-out buttons as the fallback (`src/features/landing/components/landing.tsx`).
+
+### 6.8 Invite page
+
+The public page at `/invite/<token>`, where a person accepts an invite (6.4). A centred card with their name and handle, an Accept with Google button and a hint of which Google account to use. Anyone holding the link can open it, so the email is masked (`ch***@example.com`). It isn't indexed and sends no referrer.
+
+- Signed in with a different, uninvited account: "That Google account isn't the one invited", with the hint again.
+- Expired, replaced, cancelled, already used or unknown: "This link doesn't work", with a link to the home page.
+- Accepting asks Google for the basic sign-in scopes only. Calendar access stays a separate step (6.6).

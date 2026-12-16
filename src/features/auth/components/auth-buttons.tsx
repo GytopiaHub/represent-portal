@@ -7,13 +7,21 @@ import { cn } from "@/lib/utils";
 import { authClient } from "../auth-client";
 import { GOOGLE_REDIRECT_ERROR, useGoogleRedirect } from "../use-google-redirect";
 
-export function SignInButton({ className }: { className?: string }) {
+export function SignInButton({
+  className,
+  label = "Log in with Google",
+  errorPath = "/",
+}: {
+  className?: string;
+  label?: string;
+  errorPath?: string;
+}) {
   const { pending, failed, start } = useGoogleRedirect((fetchOptions) =>
     authClient.signIn.social({
       provider: "google",
       // Pending accounts are sent on from the dashboard to /profile.
       callbackURL: "/dashboard",
-      errorCallbackURL: "/",
+      errorCallbackURL: errorPath,
       fetchOptions,
     }),
   );
@@ -21,7 +29,7 @@ export function SignInButton({ className }: { className?: string }) {
     <div className="flex flex-col gap-2">
       <Button className={cn("h-11 font-bold", className)} disabled={pending} onClick={start}>
         <GoogleMark />
-        {pending ? "Opening Google..." : "Log in with Google"}
+        {pending ? "Opening Google..." : label}
       </Button>
       {failed && (
         <p role="alert" className="w-0 min-w-full text-sm font-semibold">

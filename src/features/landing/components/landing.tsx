@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 import { getCurrentUser } from "@/server/auth/session";
 
 const SIGN_IN_ERROR = "Sign-in didn't work. Try again.";
+const NOT_INVITED =
+  "That Google account hasn't been invited. Use the one your invite was sent to, or ask a crew admin for a link.";
 const MAIN_BUTTON = "h-12 w-full rounded-full bg-accent px-5.5 text-[15px] font-extrabold text-accent-foreground hover:bg-accent/85 md:w-auto";
 
 type SearchParams = Promise<{ error?: string | string[] }>;
@@ -43,12 +45,12 @@ export function Landing({ searchParams }: { searchParams: SearchParams }) {
 
 async function SessionActions({ searchParams, youtubeUrl }: { searchParams: SearchParams; youtubeUrl: string | null }) {
   const [user, params] = await Promise.all([getCurrentUser(), searchParams]);
-  return <LandingActions youtubeUrl={youtubeUrl} userName={user?.name} error={Boolean(params.error)} />;
+  return <LandingActions youtubeUrl={youtubeUrl} userName={user?.name} error={params.error === "not_invited" ? NOT_INVITED : params.error ? SIGN_IN_ERROR : undefined} />;
 }
 
 // Signed in (approved or pending) gets a link into the portal; pending
 // accounts are sent on to /profile from there.
-function LandingActions({ youtubeUrl, userName, error }: { youtubeUrl: string | null; userName?: string; error?: boolean }) {
+function LandingActions({ youtubeUrl, userName, error }: { youtubeUrl: string | null; userName?: string; error?: string }) {
   const signedIn = userName !== undefined;
   return (
     <>
@@ -57,7 +59,7 @@ function LandingActions({ youtubeUrl, userName, error }: { youtubeUrl: string | 
           role="alert"
           className="w-full max-w-90 rounded-xl border-l-5 border-destructive bg-card px-3.5 py-2.5 text-left text-sm text-card-foreground"
         >
-          <span className="font-bold text-destructive">Can&apos;t sign in.</span> {SIGN_IN_ERROR}
+          <span className="font-bold text-destructive">Can&apos;t sign in.</span> {error}
         </div>
       )}
       {signedIn && <p className="text-sm font-bold text-white/90">Signed in as {userName}</p>}
@@ -82,7 +84,7 @@ function LandingActions({ youtubeUrl, userName, error }: { youtubeUrl: string | 
           </a>
         )}
       </div>
-      {!signedIn && <p className="text-sm text-white/90">New to the crew? Log in with Google to ask to join.</p>}
+      {!signedIn && <p className="text-sm text-white/90">In the crew? Ask an admin for an invite link, then log in with Google.</p>}
     </>
   );
 }

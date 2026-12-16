@@ -40,9 +40,9 @@ export function ProfileCard({ user }: { user: CurrentUser }) {
         </Badge>
       ) : (
         <>
-          <Badge variant="outline">Waiting for approval</Badge>
+          <Badge variant="outline">No access</Badge>
           <p className="text-sm text-muted-foreground">
-            Your request to join is in. Once a crew admin approves it, refresh this page.
+            This account isn&apos;t on the crew list. If it should be, ask a crew admin for an invite.
           </p>
         </>
       )}

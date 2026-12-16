@@ -15,6 +15,13 @@
       "when": 1797430217408,
       "tag": "0001_add_superadmin_role",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797435436343,
+      "tag": "0002_add_crew",
+      "breakpoints": true
     }
   ]
 }
