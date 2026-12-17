@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 3.10 · **Date:** 2026-12-17 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 3.11 · **Date:** 2026-12-17 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v3.11:** Admins and the superadmin can unlink a Google account from a person (section 6.5). It removes the account's access, and the person can be invited again.
 > - **v3.10:** Admins stand out in the crew list (section 6.5) with a crown, a ring and an Admin badge. The crown joins the doodles (section 5.1).
 > - **v3.9:** The crew list (section 6.5) shows linked people first, then invited, then everyone else.
 > - **v3.8:** Joining is by invite (sections 6.4, 6.5, 6.8). A new `crew` table lists everyone credited on the channel, each with an Instagram name that an admin can link to one Google account through an invite link. Members and Past credits replace the Members and Requests tabs, and uninvited Google accounts can no longer sign up. `npm run crew:import` loads the starting list from a private file, so production needs one run after this deploys. UI option E chosen in `docs/ui/members-v2.html`.
@@ -286,8 +287,8 @@ Admins keep the crew list, invite people to the portal and decide who else is an
 
 - Two tabs with counts. **Members** (open by default) is the crew. **Past credits** is people who appeared on the channel but aren't in the crew; they can't use the portal or be invited until they're moved to Members.
 - Search by name or Instagram. Each row shows the photo or initial, name, handle and a state: Not invited, Invited, Invite expired, Assigned (an email reserved by the import) or Linked. Linked people come first, then Invited and Assigned, then everyone else, by name within each group. Both tabs and search results use this order.
-- Picking a row opens that person's controls: in a panel beside the list from 1024 px, in a bottom sheet below that. Depending on the state they are an email field and Create invite link; the link with its end date, Copy link, New link and Cancel invite; or the Google email and the Member / Admin toggle. Edit and the move button are always at the foot. Moving someone who is linked or invited asks first.
-- The admin's own row says "(you)", with no role toggle or move button.
+- Picking a row opens that person's controls: in a panel beside the list from 1024 px, in a bottom sheet below that. Depending on the state they are an email field and Create invite link; the link with its end date, Copy link, New link and Cancel invite; or the Google email, the Member / Admin toggle (Members only) and Unlink account. Edit and the move button are always at the foot. Unlinking, and moving someone who is linked or invited, ask first.
+- The admin's own row says "(you)", with no role toggle, Unlink account or move button.
 - Admins have a mustard ring and a crown on their photo and a navy Admin badge by their name, in the list, the panel and the sheet. Past credits never shows it, because nobody there has access.
 - **Add person** adds a name and optional Instagram to Members.
 - Approved accounts with no crew row are listed at the top as "Not linked to anyone yet". The superadmin is left out of that list, and can't be put on the crew list.
@@ -300,10 +301,11 @@ Admins keep the crew list, invite people to the portal and decide who else is an
 - `renewInvite(id)`: a new link and expiry; the old link stops working. `cancelInvite(id)` clears the invite.
 - `moveToPast(id)`: cancels any invite. If the person is linked, their account goes back to `pending` and is signed out everywhere, but stays linked. Refuses the caller's own row and the last admin.
 - `moveToMembers(id)`: gives a linked account its access back.
+- `unlinkAccount(id, userId)`: clears the link on either list. The account goes back to `pending` and the `member` role and is signed out everywhere, but isn't deleted, so its calendar settings survive. Getting back in takes a new invite. Refuses the caller's own account, the last admin, and a row whose linked account has changed since the page loaded.
 - `setRole(id, role)`: changes an approved user's role to `admin` or `member`; any other role is refused. The superadmin's id gets the same "has changed" message as an unknown account. It refuses to change the caller's own role ("You can't change your own role. Ask another admin."), so an admin steps down only when another admin demotes them.
-- Demoting or moving an admin locks every admin and superadmin row (`select ... for update`) and refuses the last one: "The crew needs at least one admin. Make someone else an admin first." Locking means two admins removing each other at once can't leave none. The superadmin counts as an admin here.
+- Demoting, moving or unlinking an admin locks every admin and superadmin row (`select ... for update`) and refuses the last one: "The crew needs at least one admin. Make someone else an admin first." Locking means two admins removing each other at once can't leave none. The superadmin counts as an admin here.
 - If the row changed since the page loaded, the action returns "This person has changed since the page loaded. Refresh and try again."
-- Deleting a person, and unlinking an account from the wrong person, are not supported yet.
+- Deleting a person is not supported yet.
 
 ### 6.6 Calendar
 
