@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 3.12 · **Date:** 2026-12-17 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 3.13 · **Date:** 2026-12-17 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v3.13:** The channel's videos are stored in Postgres and synced from YouTube once a day by a Vercel cron job (section 6.1), in place of an hourly cached fetch. Added `CRON_SECRET`.
 > - **v3.12:** The person panel on `/members` (section 6.5) is simpler. Edit, New link, Cancel invite, Unlink account and Move to past credits are in a three-dot menu, and cancelling an invite asks first.
 > - **v3.11:** Admins and the superadmin can unlink a Google account from a person (section 6.5). It removes the account's access, and the person can be invited again.
 > - **v3.10:** Admins stand out in the crew list (section 6.5) with a crown, a ring and an Admin badge. The crown joins the doodles (section 5.1).
@@ -78,6 +79,7 @@ A crew portal where members run song covers (crews, recruiting, scheduling), bro
 | `DATABASE_URL` | Neon pooled connection string. Production uses the production branch; `.env` and Vercel's Preview environment use the `development` branch (NFR-7). |
 | `DEV_DB_ENDPOINT` | Endpoint ID (`ep-...`) of the `development` branch. Local only. `npm run db:reset` refuses to run on any other database. |
 | `YOUTUBE_API_KEY` | YouTube Data API v3 key. Server only; never sent to the browser or put in a URL. Restrict it to the YouTube Data API v3 in Google Cloud Console. |
+| `CRON_SECRET` | Protects `/api/cron/*` (section 6.1). Vercel sends it with each cron request. Generate with `openssl rand -hex 32`. Use a different value in each environment, and redeploy after changing it. |
 | `BETTER_AUTH_SECRET` | Signs session cookies. Generate with `openssl rand -base64 32`. Use a different value in each environment. |
 | `BETTER_AUTH_URL` | The app's own URL, e.g. `http://localhost:3000`. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth client of type Web application. Redirect URI: `<BETTER_AUTH_URL>/api/auth/callback/google`. |
@@ -143,6 +145,7 @@ app/(portal)/members/page.tsx    Member management, admins only (6.5)
 app/(portal)/calendar/page.tsx   Your busy and free time, approved members (6.6)
 app/invite/[token]/page.tsx      Accept an invite, public (6.8)
 app/api/auth/[...all]/route.ts   Better Auth endpoints (6.4)
+app/api/cron/sync-videos/route.ts  Daily video sync, needs CRON_SECRET (6.1)
 proxy.ts                         Cookie-only redirect of portal paths to / (SEC-1)
 ```
 
@@ -173,7 +176,7 @@ Figures cover **official covers published in the period, with their lifetime cou
 
 Everything is computed in the browser from the data the page already has, so the period control adds no API calls.
 
-The page shows when the data was fetched, in the viewer's local time.
+The page shows when the data was last synced, in the viewer's local time.
 
 **Official covers:** the channel also posts side cams, relay dances, fun runs, vlogs, busking clips and Shorts. The Data API can't filter uploads by type, so every upload is fetched and `isOfficialCover` in `src/lib/covers.ts` keeps a video when its title:
 
@@ -182,22 +185,24 @@ The page shows when the data was fetched, in the viewer's local time.
 
 A second official version of a song (for example a 14-dancer re-film) counts as its own cover in the period it came out. When the crew starts a new kind of extra, add its tag to the list. On 2026-11-16 this kept 91 of 134 uploads.
 
-**Data source** (`src/server/youtube/queries.ts`, YouTube Data API v3):
+**Data source:** the dashboard reads two tables in Postgres (`src/db/schema/youtube.ts`) and never calls YouTube itself.
+
+- `youtube_channel`: one row with the channel's title, handle, subscribers, views and the time of the last sync.
+- `youtube_videos`: every public upload, extras included. Thumbnails are stored as URLs. The official cover rule runs on read, so a new extra tag applies without waiting for a sync.
+
+**Daily sync** (`src/server/youtube/sync.ts`): Vercel Cron calls `GET /api/cron/sync-videos` at `0 22 * * *` UTC, set in `vercel.json`. On the Hobby plan it runs at some point in that hour, so 06:00 to 06:59 in Singapore. The route needs `Authorization: Bearer <CRON_SECRET>`, which Vercel sends, and refuses everyone when the variable is unset. It fetches from the YouTube Data API v3 (`src/server/youtube/api.ts`):
 
 1. `channels.list?forHandle=` resolves the handle to the uploads playlist and returns subscribers and views (1 unit).
 2. `playlistItems.list` pages through the uploads playlist, 50 per page (1 unit per page).
 3. `videos.list` fetches snippet, duration and statistics in batches of 50 (1 unit per batch). Private and deleted uploads drop out here.
-4. Only official covers are kept (see below), before the result is cached.
 
-About 7 units per refresh at 133 videos, against the free 10,000 units a day.
+About 7 units per sync at 136 videos, against the free 10,000 units a day. The result is then saved in one transaction: the channel and videos are upserted, and videos no longer on the channel are deleted. A lock makes overlapping runs wait, so running it twice is safe. Cron runs only on the production deployment; on `development`, call the route by hand (README).
 
-**Derived figures** (`src/lib/channel-stats.ts`) are measured from the fetch time, not the request time, so they always match the cached data. Months and years are bucketed in `Asia/Singapore`.
+**Derived figures** (`src/lib/channel-stats.ts`) are measured from the request time, because the last sync can be a day old. Months and years are bucketed in `Asia/Singapore`.
 
-**Caching:** the whole fetch is one `"use cache"` function keyed by the handle. Success uses `cacheLife("hours")` (revalidate hourly, expire after a day); errors use `cacheLife("minutes")` so an outage clears quickly. The page heading is in the static shell; the figures stream in after the session check, from the cache.
+**Failure handling (NFR-4):** everything is fetched before the first write. If the env vars are missing, the handle matches no channel, the API fails or it returns no videos, the route answers 500 and the last good copy stays. Vercel doesn't retry; the next day's run catches up. API errors are logged with status and reason only. Before the first sync, or if the database read fails, the page shows a short message in place of the data.
 
-**Failure handling (NFR-4):** if the env vars are missing, the handle matches no channel, or the API fails, the page renders a short message in place of the data instead of an error page. API errors are logged with status and reason only.
-
-**Not yet covered:** subscriber and view history. The Data API only returns current totals, so growth charts need a daily snapshot saved to Neon (for example by a Vercel cron job), or the YouTube Analytics API with the channel owner's OAuth consent.
+**Not yet covered:** subscriber and view history. The Data API only returns current totals, so growth charts need the daily sync to also save a dated snapshot, or the YouTube Analytics API with the channel owner's OAuth consent.
 
 ### 6.2 Groups (reference data)
 

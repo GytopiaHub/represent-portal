@@ -4,3 +4,4 @@ export * from "./groups";
 export * from "./auth";
 export * from "./calendar";
 export * from "./crew";
+export * from "./youtube";
