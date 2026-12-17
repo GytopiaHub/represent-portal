@@ -147,20 +147,38 @@ export function CrewBrowser({ people, unlinked }: MembersData) {
               aria-label={`Manage ${selected.name}`}
               className="sticky top-6 rounded-2xl bg-card p-5 text-card-foreground shadow-[0_6px_0_var(--card-shadow)]"
             >
-              <Person person={selected} heading />
               {/* Keyed so a half-typed email never carries over to someone else. */}
-              <PersonDetail key={selected.id} person={selected} />
+              <PersonDetail key={selected.id} person={selected} heading={<Person person={selected} as="h2" />} />
             </aside>
           )}
         </div>
       </div>
 
-      <Sheet open={!wide && selected !== null} onClose={() => setSelectedId(null)} title={selected?.name ?? ""}>
+      <Sheet open={!wide && selected !== null} onClose={() => setSelectedId(null)}>
         {selected && (
-          <>
-            <Person person={selected} />
-            <PersonDetail key={selected.id} person={selected} />
-          </>
+          <PersonDetail
+            key={selected.id}
+            person={selected}
+            heading={<Person person={selected} as={Dialog.Title} />}
+            close={
+              <Dialog.Close
+                aria-label="Close"
+                className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-input bg-white outline-none hover:bg-secondary focus-visible:ring-[3px] focus-visible:ring-ring"
+              >
+                <svg
+                  viewBox="0 0 16 16"
+                  className="size-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2.4}
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="m3 3 10 10M13 3 3 13" />
+                </svg>
+              </Dialog.Close>
+            }
+          />
         )}
       </Sheet>
       <Sheet open={adding} onClose={() => setAdding(false)} title="Add person">
@@ -176,6 +194,7 @@ export function CrewBrowser({ people, unlinked }: MembersData) {
   );
 }
 
+// With no title, the content supplies its own Dialog.Title and close button.
 function Sheet({
   open,
   onClose,
@@ -184,7 +203,7 @@ function Sheet({
 }: {
   open: boolean;
   onClose: () => void;
-  title: string;
+  title?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -193,12 +212,14 @@ function Sheet({
         <Dialog.Backdrop className="fixed inset-0 z-40 bg-[#0b223b]/55 transition-opacity data-ending-style:opacity-0 data-starting-style:opacity-0" />
         <Dialog.Popup className="surface fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[88dvh] max-w-xl overflow-y-auto rounded-t-3xl bg-card px-4 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-card-foreground outline-none transition-transform data-ending-style:translate-y-full data-starting-style:translate-y-full md:px-6">
           <div aria-hidden="true" className="mx-auto mb-3 h-1.5 w-11 rounded-full bg-input" />
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <Dialog.Title className="min-w-0 font-hand text-3xl leading-none break-words">{title}</Dialog.Title>
-            <Dialog.Close render={<Button type="button" variant="outline" className="h-11 px-4 font-bold" />}>
-              Close
-            </Dialog.Close>
-          </div>
+          {title && (
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <Dialog.Title className="min-w-0 font-hand text-3xl leading-none break-words">{title}</Dialog.Title>
+              <Dialog.Close render={<Button type="button" variant="outline" className="h-11 px-4 font-bold" />}>
+                Close
+              </Dialog.Close>
+            </div>
+          )}
           {children}
         </Dialog.Popup>
       </Dialog.Portal>
@@ -216,21 +237,22 @@ function StateBadge({ state }: { state: CrewState }) {
 const isAdmin = (person: CrewRow) =>
   person.list === "members" && person.account !== null && isAdminRole(person.account.role);
 
-function Person({ person, heading = false }: { person: CrewRow; heading?: boolean }) {
-  const Name = heading ? "h2" : "p";
+// Rows cut long names short. As a heading, the name wraps so it can be read in full.
+function Person({ person, as: Name = "p" }: { person: CrewRow; as?: "p" | "h2" | typeof Dialog.Title }) {
+  const inRow = Name === "p";
   return (
     <div className="flex min-w-0 items-center gap-3">
       <Avatar person={person} />
       <div className="min-w-0">
-        <div className="flex items-center gap-2">
-          <Name className="truncate font-bold">
+        <div className={cn("flex items-center gap-x-2", !inRow && "flex-wrap")}>
+          <Name className={cn("font-bold", inRow ? "truncate" : "min-w-0 wrap-anywhere")}>
             {person.name}
             {person.isViewer && <span className="font-normal text-muted-foreground"> (you)</span>}
           </Name>
           {/* Navy, because mustard already means Invited. */}
           {isAdmin(person) && <Badge className="bg-ink font-extrabold text-white">Admin</Badge>}
         </div>
-        <p className="truncate text-sm text-muted-foreground">
+        <p className={cn("text-sm text-muted-foreground", inRow ? "truncate" : "wrap-anywhere")}>
           {person.instagram ? `@${person.instagram}` : "No Instagram"}
         </p>
       </div>
