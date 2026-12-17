@@ -1,7 +1,6 @@
 "use client";
 
 import { useId, useState, useTransition } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { INVITE_DAYS } from "@/lib/crew";
@@ -95,13 +94,8 @@ function Account({ person, pending, run }: SectionProps) {
         <span className="text-muted-foreground">Google account: </span>
         {person.email}
       </p>
-      {person.list === "members" &&
-        (person.isViewer ? (
-          // setRole refuses changes to your own role, so don't offer a control for it.
-          <Badge variant="outline" aria-label={`Role: ${ROLE_LABELS[account.role]}`}>
-            {ROLE_LABELS[account.role]}
-          </Badge>
-        ) : (
+      {/* setRole refuses changes to your own role, so don't offer a control for it. */}
+      {person.list === "members" && !person.isViewer && (
           <div
             role="group"
             aria-label={`Role for ${person.name}`}
@@ -124,7 +118,7 @@ function Account({ person, pending, run }: SectionProps) {
               </button>
             ))}
           </div>
-        ))}
+        )}
     </div>
   );
 }

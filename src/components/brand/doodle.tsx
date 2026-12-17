@@ -14,6 +14,7 @@ const PATHS = {
     width: 4.5,
     d: "M3 18C10 4 16 4 21 14s10 10 16 0 11-10 17 0 10 10 16 0 11-10 17 0 10 10 16 0 9-9 14-3",
   },
+  crown: { viewBox: "0 0 32 24", width: 2.4, d: "M4 20 2.5 6.5 10 12 16 3l6 9 7.5-5.5L28 20Z" },
 } as const;
 
 export function Doodle({ kind, className }: { kind: keyof typeof PATHS; className?: string }) {
