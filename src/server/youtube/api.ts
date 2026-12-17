@@ -1,4 +1,5 @@
 import "server-only";
+import { parseCredits, type Credit } from "@/lib/credits";
 
 // YouTube Data API v3. Quota per refresh: 1 (handle lookup) + 1 per 50
 // uploads (playlistItems) + 1 per 50 videos (videos.list). Every upload is
@@ -91,13 +92,13 @@ function parseDuration(iso: string) {
 
 // Private and deleted uploads stay in the playlist but videos.list omits
 // them, so they drop out here.
-async function getDetails(ids: string[], key: string): Promise<Video[]> {
-  const videos: Video[] = [];
+async function getDetails(ids: string[], key: string) {
+  const videos: (Video & { credits: Credit[] })[] = [];
   for (let i = 0; i < ids.length; i += 50) {
     const data = await call<{
       items: {
         id: string;
-        snippet: { title: string; publishedAt: string; thumbnails: Thumbs };
+        snippet: { title: string; description: string; publishedAt: string; thumbnails: Thumbs };
         contentDetails: { duration: string };
         statistics: { viewCount?: string; likeCount?: string; commentCount?: string };
       }[];
@@ -113,6 +114,7 @@ async function getDetails(ids: string[], key: string): Promise<Video[]> {
         views: Number(v.statistics.viewCount ?? 0),
         likes: Number(v.statistics.likeCount ?? 0),
         comments: Number(v.statistics.commentCount ?? 0),
+        credits: parseCredits(v.snippet.description),
       });
     }
   }

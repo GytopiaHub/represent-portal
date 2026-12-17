@@ -12,6 +12,7 @@ import { isAdminRole } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import type { CrewRow, MembersData } from "@/server/members/queries";
 import { PersonDetail, PersonForm } from "./person-detail";
+import { UnmatchedCredits } from "./unmatched-credits";
 
 const TABS: { id: CrewList; label: string }[] = [
   { id: "members", label: "Members" },
@@ -36,10 +37,16 @@ const subscribeWide = (onChange: () => void) => {
 
 // Option E in docs/ui/members-v2.html: pick someone in the list, manage them
 // in a panel beside it, or in a sheet on narrower screens.
-export function CrewBrowser({ people, unlinked }: MembersData) {
-  const [tab, setTab] = useState<CrewList>("members");
+export function CrewBrowser({
+  people,
+  unlinked,
+  videos,
+  unmatched,
+  initial,
+}: MembersData & { initial?: CrewRow }) {
+  const [tab, setTab] = useState<CrewList>(initial?.list ?? "members");
   const [search, setSearch] = useState("");
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(initial?.id ?? null);
   const [adding, setAdding] = useState(false);
   const wide = useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches, () => true);
 
@@ -67,6 +74,8 @@ export function CrewBrowser({ people, unlinked }: MembersData) {
           </ul>
         </div>
       )}
+
+      {unmatched.length > 0 && <UnmatchedCredits unmatched={unmatched} people={people} videos={videos} />}
 
       <div className="flex flex-wrap-reverse items-end justify-between gap-x-4 gap-y-3 border-b border-border">
         <div role="tablist" aria-label="Crew lists" className="flex gap-1">
@@ -114,7 +123,7 @@ export function CrewBrowser({ people, unlinked }: MembersData) {
           onChange={(e) => setSearch(e.target.value)}
           className="h-11 rounded-xl px-4"
         />
-        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start lg:gap-5">
+        <div className="lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-5">
           <div className="overflow-hidden rounded-2xl bg-card text-card-foreground shadow-[0_6px_0_var(--card-shadow)]">
             {shown.length === 0 ? (
               <p className="p-4 text-center text-sm text-muted-foreground">
@@ -145,10 +154,16 @@ export function CrewBrowser({ people, unlinked }: MembersData) {
           {wide && selected && (
             <aside
               aria-label={`Manage ${selected.name}`}
-              className="sticky top-6 rounded-2xl bg-card p-5 text-card-foreground shadow-[0_6px_0_var(--card-shadow)]"
+              className="sticky top-6 max-h-[calc(100dvh-3rem)] overflow-y-auto rounded-2xl bg-card p-5 text-card-foreground shadow-[0_6px_0_var(--card-shadow)]"
             >
               {/* Keyed so a half-typed email never carries over to someone else. */}
-              <PersonDetail key={selected.id} person={selected} heading={<Person person={selected} as="h2" />} />
+              <PersonDetail
+                key={selected.id}
+                person={selected}
+                people={people}
+                videos={videos}
+                heading={<Person person={selected} as="h2" />}
+              />
             </aside>
           )}
         </div>
@@ -159,6 +174,8 @@ export function CrewBrowser({ people, unlinked }: MembersData) {
           <PersonDetail
             key={selected.id}
             person={selected}
+            people={people}
+            videos={videos}
             heading={<Person person={selected} as={Dialog.Title} />}
             close={
               <Dialog.Close

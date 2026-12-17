@@ -3,7 +3,7 @@
 import { randomBytes } from "node:crypto";
 import { and, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import { refresh } from "next/cache";
-import { crew, db, session, user, type Db } from "@/db";
+import { crew, crewHandles, db, session, user, type Db } from "@/db";
 import { INVITE_DAYS, parseEmail, parseInstagram, parseName } from "@/lib/crew";
 import { ASSIGNABLE_ROLES, type AssignableRole } from "@/lib/roles";
 import { requireAdmin } from "@/server/auth/session";
@@ -45,7 +45,8 @@ async function isLastAdmin(tx: Tx, userId: string): Promise<boolean> {
 // Server actions are reachable by direct POST, so each one checks the caller
 // is an admin, and every value, itself rather than trusting the page.
 
-// id is null to add someone. New people go on the members list.
+// id is null to add someone. New people go on the members list. Changing a
+// handle keeps the old one, so their older video credits stay linked.
 export async function savePerson(id: number | null, input: { name: unknown; instagram: unknown }): Promise<ActionResult> {
   await requireAdmin();
   const name = parseName(input?.name);
@@ -54,18 +55,78 @@ export async function savePerson(id: number | null, input: { name: unknown; inst
   if (instagram === undefined) return fail("That doesn't look like an Instagram name. Use letters, numbers, dots and underscores.");
   if (id !== null && !isId(id)) return fail(GONE);
   try {
-    if (id === null) {
-      await db.insert(crew).values({ name, instagram, list: "members" });
-    } else {
-      const rows = await db.update(crew).set({ name, instagram }).where(eq(crew.id, id)).returning({ id: crew.id });
-      if (rows.length === 0) return fail(GONE);
-    }
+    const saved = await db.transaction(async (tx) => {
+      if (id === null) {
+        await tx.insert(crew).values({ name, instagram, list: "members" });
+      } else {
+        const [before] = await tx.select().from(crew).where(eq(crew.id, id)).for("update");
+        if (!before) return false;
+        await tx.update(crew).set({ name, instagram }).where(eq(crew.id, id));
+        if (before.instagram && before.instagram !== instagram) await keepHandle(tx, before.instagram, id);
+      }
+      // It's a current handle now, so it stops being anyone's old one.
+      if (instagram) await tx.delete(crewHandles).where(eq(crewHandles.handle, instagram));
+      return true;
+    });
+    if (!saved) return fail(GONE);
   } catch (error) {
     if (isDuplicate(error)) return fail(`@${instagram} is already on the list. Check Members and Past credits.`);
     throw error;
   }
   refresh();
   return { ok: true };
+}
+
+// Records an old or misspelled handle, so credits that use it count as theirs.
+async function keepHandle(tx: Tx, handle: string, crewId: number) {
+  await tx
+    .insert(crewHandles)
+    .values({ handle, crewId })
+    .onConflictDoUpdate({ target: crewHandles.handle, set: { crewId } });
+}
+
+// For a credited handle that matches nobody.
+export async function assignHandle(rawHandle: string, id: number): Promise<ActionResult> {
+  await requireAdmin();
+  const handle = parseInstagram(rawHandle);
+  if (!handle || !isId(id)) return fail(GONE);
+  const result = await db.transaction(async (tx): Promise<ActionResult> => {
+    const [person] = await tx.select({ id: crew.id }).from(crew).where(eq(crew.id, id)).for("update");
+    if (!person) return fail(GONE);
+    const [owner] = await tx.select({ name: crew.name }).from(crew).where(eq(crew.instagram, handle));
+    if (owner) return fail(`@${handle} already belongs to ${owner.name}.`);
+    await keepHandle(tx, handle, id);
+    return { ok: true };
+  });
+  if (result.ok) refresh();
+  return result;
+}
+
+// For one person listed twice, usually after a change of handle. The handles
+// and their credits move to the other entry and this one is deleted.
+export async function mergePerson(id: number, intoId: number): Promise<ActionResult> {
+  await requireAdmin();
+  if (!isId(id) || !isId(intoId) || id === intoId) return fail(GONE);
+  const result = await db.transaction(async (tx): Promise<ActionResult> => {
+    // Locked in id order, so two opposite merges at once can't deadlock.
+    const rows = await tx
+      .select()
+      .from(crew)
+      .where(inArray(crew.id, [id, intoId]))
+      .orderBy(crew.id)
+      .for("update");
+    const from = rows.find((r) => r.id === id);
+    if (!from || rows.length !== 2) return fail(GONE);
+    if (from.userId || from.inviteEmail) {
+      return fail(`${from.name} has an account or an invite. Remove it first, or merge the other way round.`);
+    }
+    await tx.update(crewHandles).set({ crewId: intoId }).where(eq(crewHandles.crewId, id));
+    await tx.delete(crew).where(eq(crew.id, id));
+    if (from.instagram) await keepHandle(tx, from.instagram, intoId);
+    return { ok: true };
+  });
+  if (result.ok) refresh();
+  return result;
 }
 
 // Makes a link for the admin to send. An email that already belongs to an

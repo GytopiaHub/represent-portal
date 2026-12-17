@@ -20,7 +20,7 @@ npm run dev
 
 ### Daily video sync
 
-The dashboard reads the channel's videos from Postgres. In production, Vercel Cron refreshes them every day between 06:00 and 06:59 Singapore time (`vercel.json`, in UTC). It doesn't run locally or on previews. To run it by hand, for example to fill the tables after a first deploy:
+The dashboard reads the channel's videos from Postgres, with the credits found in their descriptions (SRS 6.1). In production, Vercel Cron refreshes them every day between 06:00 and 06:59 Singapore time (`vercel.json`, in UTC). It doesn't run locally or on previews. To run it by hand, for example to fill the tables after a first deploy:
 
 ```bash
 curl -H "Authorization: Bearer <CRON_SECRET>" http://localhost:3000/api/cron/sync-videos
@@ -43,7 +43,7 @@ Generate the secret with `openssl rand -hex 32`. In production, set it in Vercel
 npm run crew:import -- <path to crew.json>
 ```
 
-It prints the database and the counts first, and needs `--production` for anything but the development branch. Once the list has people in it, a second run changes nothing. `--merge` adds only the people who are missing. For production, run it once the deploy is live, with `DATABASE_URL` set to the production branch for that one command. After that, admins manage the list on `/members`.
+It prints the database and the counts first, and needs `--production` for anything but the development branch. Once the list has people in it, a second run changes nothing. `--merge` adds only the people who are missing, and skips handles kept as someone's old one. For production, run it once the deploy is live, with `DATABASE_URL` set to the production branch for that one command. After that, admins manage the list on `/members`.
 
 To add someone to the portal, open them on `/members`, enter their Google email and send them the link. The portal doesn't send email.
 
