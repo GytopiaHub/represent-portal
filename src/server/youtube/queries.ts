@@ -1,7 +1,8 @@
 import "server-only";
+import { inArray } from "drizzle-orm";
 import { crew, crewHandles, db, youtubeCredits } from "@/db";
 import { isOfficialCover } from "@/lib/covers";
-import { creditMatcher, type Credit } from "@/lib/credits";
+import { creditMatcher, DANCER_ROLES, type Credit } from "@/lib/credits";
 import { isAdminRole } from "@/lib/roles";
 import { requireUser } from "@/server/auth/session";
 import type { Channel, Video } from "./api";
@@ -32,13 +33,17 @@ export async function getChannelData(): Promise<VideosResult> {
     const [row, videos, credits, people, oldHandles] = await Promise.all([
       db.query.youtubeChannel.findFirst(),
       db.query.youtubeVideos.findMany({ orderBy: (v, { desc }) => [desc(v.publishedAt)] }),
-      db.select().from(youtubeCredits).orderBy(youtubeCredits.videoId, youtubeCredits.position),
+      db
+        .select()
+        .from(youtubeCredits)
+        .where(inArray(youtubeCredits.role, DANCER_ROLES))
+        .orderBy(youtubeCredits.videoId, youtubeCredits.position),
       db.select({ id: crew.id, name: crew.name, instagram: crew.instagram }).from(crew),
       db.select().from(crewHandles),
     ]);
     if (!row) return { isAdmin, ok: false, message: "The videos haven't been synced from YouTube yet." };
     const match = creditMatcher(people, oldHandles);
-    // One entry per person, so someone who danced and edited is listed once.
+    // One entry per person, so someone with two characters is listed once.
     const byVideo = new Map<string, Map<string, CoverPerson>>();
     for (const c of credits) {
       const id = match(c);

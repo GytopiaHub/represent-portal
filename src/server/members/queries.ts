@@ -1,9 +1,9 @@
 import "server-only";
-import { and, asc, desc, eq, isNull, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { crew, crewHandles, db, user, youtubeCredits, youtubeVideos } from "@/db";
 import { isOfficialCover } from "@/lib/covers";
 import type { CrewList, CrewState } from "@/lib/crew";
-import { compareRoles, creditMatcher, type Credit } from "@/lib/credits";
+import { compareRoles, creditMatcher, DANCER_ROLES, type Credit } from "@/lib/credits";
 import type { Role } from "@/lib/roles";
 import { requireAdmin } from "@/server/auth/session";
 
@@ -21,7 +21,7 @@ export type CrewRow = {
   isViewer: boolean;
   // Old or misspelled handles that also count as theirs.
   oldHandles: string[];
-  // Newest first.
+  // The ones they danced in, newest first.
   videos: { id: string; credits: Pick<Credit, "role" | "character">[] }[];
 };
 
@@ -34,7 +34,7 @@ export type CreditedVideo = {
   isCover: boolean;
 };
 
-// Credits that match nobody on the list. With no handle, the name is all there is.
+// Dancer credits that match nobody on the list. With no handle, the name is all there is.
 export type UnmatchedCredit = { name: string; handle: string | null; videos: string[] };
 
 // unlinked: accounts that can use the portal but have no crew row yet.
@@ -71,6 +71,7 @@ export async function listCrew(): Promise<MembersData> {
       .select({ credit: youtubeCredits, video: youtubeVideos })
       .from(youtubeCredits)
       .innerJoin(youtubeVideos, eq(youtubeVideos.id, youtubeCredits.videoId))
+      .where(inArray(youtubeCredits.role, DANCER_ROLES))
       .orderBy(desc(youtubeVideos.publishedAt), asc(youtubeVideos.id), asc(youtubeCredits.position)),
     db.select().from(crewHandles).orderBy(asc(crewHandles.handle)),
   ]);

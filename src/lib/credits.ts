@@ -7,33 +7,17 @@ export type Credit = {
   name: string;
   // Lowercase, without the @. Null when the line gives none.
   handle: string | null;
-  // One of ROLE_ORDER, or the label as written when it's something else.
+  // One of DANCER_ROLES or KNOWN_ROLES, or the label as written when it's something else.
   role: string;
   // Only for the Character role.
   character: string | null;
 };
 
-// The order roles are listed in.
-export const ROLE_ORDER = [
-  "Character",
-  "Dancer",
-  "Backup",
-  "Director",
-  "Choreographer",
-  "Videographer",
-  "Editor",
-  "Collats",
-  "Lighting",
-  "Manager",
-];
+// The roles that count as being in a video, in the order they're listed. The
+// others are stored but never shown (SRS 6.1).
+export const DANCER_ROLES = ["Character", "Dancer", "Backup"];
 
-export function compareRoles(a: string, b: string) {
-  const rank = (role: string) => (ROLE_ORDER.indexOf(role) + 1 || ROLE_ORDER.length + 1);
-  return rank(a) - rank(b) || a.localeCompare(b);
-}
-
-const DANCER_ROLES = new Set(["Character", "Dancer", "Backup"]);
-export const isDancerRole = (role: string) => DANCER_ROLES.has(role);
+export const compareRoles = (a: string, b: string) => DANCER_ROLES.indexOf(a) - DANCER_ROLES.indexOf(b);
 
 export const creditLabel = (c: { role: string; character: string | null }) => c.character ?? c.role;
 
