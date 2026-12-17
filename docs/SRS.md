@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 3.8 · **Date:** 2026-12-16 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 3.9 · **Date:** 2026-12-17 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v3.9:** The crew list (section 6.5) shows linked people first, then invited, then everyone else.
 > - **v3.8:** Joining is by invite (sections 6.4, 6.5, 6.8). A new `crew` table lists everyone credited on the channel, each with an Instagram name that an admin can link to one Google account through an invite link. Members and Past credits replace the Members and Requests tabs, and uninvited Google accounts can no longer sign up. `npm run crew:import` loads the starting list from a private file, so production needs one run after this deploys. UI option E chosen in `docs/ui/members-v2.html`.
 > - **v3.7:** `BOOTSTRAP_ADMIN_EMAIL` is now `SUPERADMIN_EMAIL`, to match the role. The Google buttons on the landing page (section 6.7) and calendar page (section 6.6) work again after a failed or slow request, or after pressing Back from Google.
 > - **v3.6:** New `superadmin` role (sections 6.4, 6.5) for the `BOOTSTRAP_ADMIN_EMAIL` account. It has every admin permission, is left out of the members list and can't be demoted by an admin. Only `db:seed` grants it, so production needs one seed run after this deploys.
@@ -283,7 +284,7 @@ Admins keep the crew list, invite people to the portal and decide who else is an
 **Page:** `/members`, option E in `docs/ui/members-v2.html`. Admins and the superadmin only: `listCrew()` calls `requireAdmin()`, which sends signed-out visitors to `/` and everyone else to `/profile`. Admins reach it from a Members tab in the nav, before Profile, which only they see.
 
 - Two tabs with counts. **Members** (open by default) is the crew. **Past credits** is people who appeared on the channel but aren't in the crew; they can't use the portal or be invited until they're moved to Members.
-- Search by name or Instagram. Each row shows the photo or initial, name, handle and a state: Not invited, Invited, Invite expired, Assigned (an email reserved by the import) or Linked.
+- Search by name or Instagram. Each row shows the photo or initial, name, handle and a state: Not invited, Invited, Invite expired, Assigned (an email reserved by the import) or Linked. Linked people come first, then Invited and Assigned, then everyone else, by name within each group. Both tabs and search results use this order.
 - Picking a row opens that person's controls: in a panel beside the list from 1024 px, in a bottom sheet below that. Depending on the state they are an email field and Create invite link; the link with its end date, Copy link, New link and Cancel invite; or the Google email and the Member / Admin toggle. Edit and the move button are always at the foot. Moving someone who is linked or invited asks first.
 - The admin's own row says "(you)", with a role badge in place of the toggle and no move button.
 - **Add person** adds a name and optional Instagram to Members.
