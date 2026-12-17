@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 3.14 · **Date:** 2026-12-17 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 3.15 · **Date:** 2026-12-18 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v3.15:** Admins can sync from YouTube at any time with a Sync now button on the dashboard (section 6.1). On `/members`, the list is the wide column again and the person panel the narrow one (section 6.5).
 > - **v3.14:** Video credits. The daily sync reads who did what from each video's description (section 6.1). Dashboard covers list their credits, and `/members` shows each person's videos and roles, with a way to merge duplicate people and link unmatched handles (section 6.5). UI options C (covers) and B (person) chosen in `docs/ui/credits.html`.
 > - **v3.13:** The channel's videos are stored in Postgres and synced from YouTube once a day by a Vercel cron job (section 6.1), in place of an hourly cached fetch. Added `CRON_SECRET`.
 > - **v3.12:** The person panel on `/members` (section 6.5) is simpler. Edit, New link, Cancel invite, Unlink account and Move to past credits are in a three-dot menu, and cancelling an invite asks first.
@@ -178,7 +179,7 @@ Figures cover **official covers published in the period, with their lifetime cou
 
 Everything is computed in the browser from the data the page already has, so the period control adds no API calls.
 
-The page shows when the data was last synced, in the viewer's local time.
+The page shows when the data was last synced, in the viewer's local time. Admins also get a **Sync now** button there, and on the message shown before the first sync. It runs the daily sync below straight away, for example after fixing a description on YouTube. `syncNow()` (`src/server/youtube/actions.ts`) calls `requireAdmin()`. Press it once after releasing a change to what the sync stores, because a deploy doesn't sync.
 
 **Official covers:** the channel also posts side cams, relay dances, fun runs, vlogs, busking clips and Shorts. The Data API can't filter uploads by type, so every upload is fetched and `isOfficialCover` in `src/lib/covers.ts` keeps a video when its title:
 
@@ -307,7 +308,7 @@ Admins keep the crew list, invite people to the portal and decide who else is an
 
 - Two tabs with counts. **Members** (open by default) is the crew. **Past credits** is people who appeared on the channel but aren't in the crew; they can't use the portal or be invited until they're moved to Members.
 - Search by name or Instagram. Each row shows the photo or initial, name, handle and a state: Not invited, Invited, Invite expired, Assigned (an email reserved by the import) or Linked. Linked people come first, then Invited and Assigned, then everyone else, by name within each group. Both tabs and search results use this order.
-- Picking a row opens that person in a panel beside the list from 1024 px, or in a bottom sheet below that. It shows only what the state needs: the email field and Create invite link; the invite link with its end date and Copy link; New link once an invite has expired; or the Google email and the Member / Admin toggle. In Past credits it shows Move to members.
+- Picking a row opens that person in a 21rem panel beside the wider list from 1024 px, or in a bottom sheet below that. It shows only what the state needs: the email field and Create invite link; the invite link with its end date and Copy link; New link once an invite has expired; or the Google email and the Member / Admin toggle. In Past credits it shows Move to members.
 - Below that, the panel lists the person's videos (option B in `docs/ui/credits.html`): role counts that filter the list, then Covers and Extras, newest first, each with the person's roles. Counts cover official covers only (section 6.1), so a cover and its side cam aren't counted twice. Old handles show as "Also credited as".
 - `/members?person=<id>` opens that person on the right tab. The dashboard's credits link to it.
 - **Unmatched credits**, closed by default at the top, lists credits that match nobody. An admin picks who a handle belongs to. A credit with no handle has to be fixed in the description.
