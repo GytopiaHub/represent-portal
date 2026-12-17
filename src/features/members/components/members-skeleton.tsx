@@ -8,7 +8,7 @@ export function MembersSkeleton() {
         <Skeleton className="h-9 w-32" />
       </div>
       <Skeleton className="h-11 w-full rounded-xl" />
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start lg:gap-5">
+      <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 xl:grid-cols-[minmax(0,55fr)_minmax(0,45fr)]">
         <div className="rounded-2xl ring-1 ring-foreground/10">
           {Array.from({ length: 6 }, (_, i) => (
             <div key={i} className="flex items-center gap-3 border-b border-border px-4 py-3 last:border-b-0">

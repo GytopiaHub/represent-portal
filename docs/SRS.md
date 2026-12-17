@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 3.16 · **Date:** 2026-12-18 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 3.17 · **Date:** 2026-12-18 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v3.17:** `/members` is as wide as the other pages, and the list and the person panel share it 55 / 45 (section 6.5). Old handles show under the current one.
 > - **v3.16:** Only dancers count as being in a video. Other roles are still stored but no longer shown on dashboard covers or `/members` (sections 6.1, 6.5), and the role filter on a person's videos is gone.
 > - **v3.15:** Admins can sync from YouTube at any time with a Sync now button on the dashboard (section 6.1). On `/members`, the list is the wide column again and the person panel the narrow one (section 6.5).
 > - **v3.14:** Video credits. The daily sync reads who did what from each video's description (section 6.1). Dashboard covers list their credits, and `/members` shows each person's videos and roles, with a way to merge duplicate people and link unmatched handles (section 6.5). UI options C (covers) and B (person) chosen in `docs/ui/credits.html`.
@@ -310,8 +311,8 @@ Admins keep the crew list, invite people to the portal and decide who else is an
 
 - Two tabs with counts. **Members** (open by default) is the crew. **Past credits** is people who appeared on the channel but aren't in the crew; they can't use the portal or be invited until they're moved to Members.
 - Search by name or Instagram. Each row shows the photo or initial, name, handle and a state: Not invited, Invited, Invite expired, Assigned (an email reserved by the import) or Linked. Linked people come first, then Invited and Assigned, then everyone else, by name within each group. Both tabs and search results use this order.
-- Picking a row opens that person in a 21rem panel beside the wider list from 1024 px, or in a bottom sheet below that. It shows only what the state needs: the email field and Create invite link; the invite link with its end date and Copy link; New link once an invite has expired; or the Google email and the Member / Admin toggle. In Past credits it shows Move to members.
-- Below that, the panel lists the videos the person danced in (based on option B in `docs/ui/credits.html`, without its role filter): Covers, then Extras, newest first, each with their character or Backup. Old handles show as "Also credited as".
+- Picking a row opens that person in a panel beside the list from 1024 px (the two share the width evenly, and 55 / 45 from 1280 px), or in a bottom sheet below that. It shows only what the state needs: the email field and Create invite link; the invite link with its end date and Copy link; New link once an invite has expired; or the Google email and the Member / Admin toggle. In Past credits it shows Move to members.
+- Below that, the panel lists the videos the person danced in (based on option B in `docs/ui/credits.html`, without its role filter): Covers, then Extras, newest first, each with their character or Backup. Old handles show under the current one, as "Also @handle".
 - `/members?person=<id>` opens that person on the right tab. The dashboard's credits link to it.
 - **Unmatched credits**, closed by default at the top, lists dancer credits that match nobody. An admin picks who a handle belongs to. A credit with no handle has to be fixed in the description.
 - Everything else is in a three-dot menu (`src/components/ui/action-menu.tsx`) beside the name: Edit details, New link, Cancel invite (Remove email for an assigned one), Unlink account, Merge into another person and Move to past credits, each only when it applies. Cancelling, unlinking, and moving someone who is linked or invited, ask first.
