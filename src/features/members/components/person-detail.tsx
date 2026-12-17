@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
+import { useId, useState } from "react";
 import { ActionMenu, type MenuAction } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,46 +10,39 @@ import { cn } from "@/lib/utils";
 import {
   cancelInvite,
   createInvite,
+  mergePerson,
   moveToMembers,
   moveToPast,
   renewInvite,
   savePerson,
   setRole,
   unlinkAccount,
-  type ActionResult,
 } from "@/server/members/actions";
-import type { CrewRow } from "@/server/members/queries";
+import type { CrewRow, MembersData } from "@/server/members/queries";
+import { PersonSelect } from "./person-select";
+import { PersonVideos } from "./person-videos";
+import { useAction } from "./use-action";
 
 const FIELD = "h-11 rounded-xl border-2 border-border bg-white px-3";
 const ACTION = "h-11 px-4 font-bold";
 
-// Runs a server action and keeps its error next to the person it's about.
-function useAction() {
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const run = (action: () => Promise<ActionResult>, onDone?: () => void) =>
-    startTransition(async () => {
-      setError(null);
-      const result = await action();
-      if (result.ok) onDone?.();
-      else setError(result.message);
-    });
-  return { pending, error, run };
-}
-
 type Run = ReturnType<typeof useAction>["run"];
 type SectionProps = { person: CrewRow; pending: boolean; run: Run };
 
-type Mode = "edit" | "unlink" | "cancel" | "move" | null;
+type Mode = "edit" | "unlink" | "cancel" | "move" | "merge" | null;
 
 // heading is the photo and name, and close is the phone sheet's close button.
 // The menu sits between them.
 export function PersonDetail({
   person,
+  people,
+  videos,
   heading,
   close,
 }: {
   person: CrewRow;
+  people: CrewRow[];
+  videos: MembersData["videos"];
   heading: React.ReactNode;
   close?: React.ReactNode;
 }) {
@@ -73,6 +66,8 @@ export function PersonDetail({
   if (accountId && !person.isViewer) {
     actions.push({ label: "Unlink account", danger: true, onSelect: () => setMode("unlink") });
   }
+  // The server refuses to merge away an account or an invite.
+  if (person.state === "none") actions.push({ label: "Merge into another person", onSelect: () => setMode("merge") });
   if (isMember && !person.isViewer) {
     // Nothing is lost when they have no account or invite, so it doesn't ask.
     const onSelect = () => (person.state === "none" ? move() : setMode("move"));
@@ -159,11 +154,66 @@ export function PersonDetail({
           onCancel={done}
         />
       )}
+      {mode === "merge" && (
+        <MergeForm person={person} people={people} pending={pending} run={run} onCancel={done} />
+      )}
       {error && mode !== "edit" && (
         <p role="alert" className="text-sm font-semibold text-destructive">
           {error}
         </p>
       )}
+      {mode !== "edit" && person.oldHandles.length > 0 && (
+        <p className="text-sm wrap-anywhere">
+          <span className="text-muted-foreground">Also credited as: </span>
+          {person.oldHandles.map((h) => `@${h}`).join(", ")}
+        </p>
+      )}
+      {mode !== "edit" && <PersonVideos person={person} videos={videos} />}
+    </div>
+  );
+}
+
+function MergeForm({
+  person,
+  people,
+  pending,
+  run,
+  onCancel,
+}: SectionProps & { people: CrewRow[]; onCancel: () => void }) {
+  const [intoId, setIntoId] = useState<number | null>(null);
+  const into = people.find((p) => p.id === intoId);
+  return (
+    <div role="group" aria-label="Merge" className="flex w-full flex-col gap-2 rounded-xl bg-muted p-3">
+      <p className="text-sm font-semibold">
+        Use this when the same person is listed twice. Who is {person.name}
+        {person.instagram && ` (@${person.instagram})`} really?
+      </p>
+      <PersonSelect
+        aria-label="Merge into"
+        people={people.filter((p) => p.id !== person.id)}
+        likelyName={person.name}
+        value={intoId}
+        onChange={setIntoId}
+      />
+      {into && (
+        <p role="status" className="text-sm wrap-anywhere">
+          This entry&apos;s videos move to {into.name}
+          {into.instagram && ` (@${into.instagram})`} and this entry is deleted. You can&apos;t undo it.
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="destructive"
+          className={ACTION}
+          disabled={pending || !into}
+          onClick={() => into && run(() => mergePerson(person.id, into.id), onCancel)}
+        >
+          Merge
+        </Button>
+        <Button variant="outline" className={ACTION} disabled={pending} onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
     </div>
   );
 }

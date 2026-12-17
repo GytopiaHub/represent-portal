@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 3.13 · **Date:** 2026-12-17 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 3.14 · **Date:** 2026-12-17 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v3.14:** Video credits. The daily sync reads who did what from each video's description (section 6.1). Dashboard covers list their credits, and `/members` shows each person's videos and roles, with a way to merge duplicate people and link unmatched handles (section 6.5). UI options C (covers) and B (person) chosen in `docs/ui/credits.html`.
 > - **v3.13:** The channel's videos are stored in Postgres and synced from YouTube once a day by a Vercel cron job (section 6.1), in place of an hourly cached fetch. Added `CRON_SECRET`.
 > - **v3.12:** The person panel on `/members` (section 6.5) is simpler. Edit, New link, Cancel invite, Unlink account and Move to past credits are in a three-dot menu, and cancelling an invite asks first.
 > - **v3.11:** Admins and the superadmin can unlink a Google account from a person (section 6.5). It removes the account's access, and the person can be invited again.
@@ -167,6 +168,7 @@ A page members open at `/dashboard` to check how the RepresENT YouTube channel i
 - **Chart:** covers per month for Last 12 months (the current month and the 11 before it) or a year (January to December), and covers per year for All time (every year from the first cover, empty years included). Has a table view.
 - **Top 5** by views in the period.
 - **Covers:** the period's covers as cards (thumbnail, title, date, length, views, likes), with search by title and sort by newest, oldest, most viewed or most liked. Shows 24, with a Show more button that adds 24 at a time. Each video links to YouTube.
+- **Credits on a cover:** a row of initials with the number of people (option C in `docs/ui/credits.html`). It opens in place and lists Dancers with their character, Backup, then Crew with their role. For admins each matched name links to that person on `/members`. Members get plain names, and the crew ids are left out of their page data.
 
 Figures cover **official covers published in the period, with their lifetime counts**, not views earned during the period (the Data API has no per-period totals). The covers tile compares with:
 
@@ -190,13 +192,25 @@ A second official version of a song (for example a 14-dancer re-film) counts as 
 - `youtube_channel`: one row with the channel's title, handle, subscribers, views and the time of the last sync.
 - `youtube_videos`: every public upload, extras included. Thumbnails are stored as URLs. The official cover rule runs on read, so a new extra tag applies without waiting for a sync.
 
+- `youtube_credits`: one row per person, role and video, with the name and Instagram handle as written in the description.
+
+**Credits** (`src/lib/credits.ts`): descriptions are the only source, so a wrong credit is fixed on YouTube and picked up by the next sync.
+
+- `#CHARACTER - Name (ig: @handle)` is the Character role. `Name (@handle) as #CHARACTER` works too.
+- `Role: Name (ig: @handle)` gives Videographer, Editor, Collats, Manager, Director, Choreographer or Lighting, including known misspellings. `Editor & Collats:` counts as both. Any other label with a handle is kept as written.
+- Dancers listed with no character are Backup when the video has characters, and Dancer when it has none.
+- A line with no handle counts only after a known role, as in `Managers: Name, Name`.
+- A credit belongs to whoever has its handle now, then to whoever had it before (`crew_handles`, section 6.5). With no handle, it goes by name, if exactly one person has that name. This is worked out on read, so a fix on `/members` applies at once.
+
+On 2026-12-17 this read 1,279 credits from 136 videos. 13 videos, mostly Shorts and vlogs, have none.
+
 **Daily sync** (`src/server/youtube/sync.ts`): Vercel Cron calls `GET /api/cron/sync-videos` at `0 22 * * *` UTC, set in `vercel.json`. On the Hobby plan it runs at some point in that hour, so 06:00 to 06:59 in Singapore. The route needs `Authorization: Bearer <CRON_SECRET>`, which Vercel sends, and refuses everyone when the variable is unset. It fetches from the YouTube Data API v3 (`src/server/youtube/api.ts`):
 
 1. `channels.list?forHandle=` resolves the handle to the uploads playlist and returns subscribers and views (1 unit).
 2. `playlistItems.list` pages through the uploads playlist, 50 per page (1 unit per page).
-3. `videos.list` fetches snippet, duration and statistics in batches of 50 (1 unit per batch). Private and deleted uploads drop out here.
+3. `videos.list` fetches snippet (with the description), duration and statistics in batches of 50 (1 unit per batch). Private and deleted uploads drop out here.
 
-About 7 units per sync at 136 videos, against the free 10,000 units a day. The result is then saved in one transaction: the channel and videos are upserted, and videos no longer on the channel are deleted. A lock makes overlapping runs wait, so running it twice is safe. Cron runs only on the production deployment; on `development`, call the route by hand (README).
+About 7 units per sync at 136 videos, against the free 10,000 units a day. The result is then saved in one transaction: the channel and videos are upserted, and videos no longer on the channel are deleted, and the credits are replaced. A lock makes overlapping runs wait, so running it twice is safe. Cron runs only on the production deployment; on `development`, call the route by hand (README).
 
 **Derived figures** (`src/lib/channel-stats.ts`) are measured from the request time, because the last sync can be a day old. Months and years are bucketed in `Asia/Singapore`.
 
@@ -285,16 +299,19 @@ Admins keep the crew list, invite people to the portal and decide who else is an
 
 **Seed:** `npm run db:seed` reads `SUPERADMIN_EMAIL` and, in the same transaction as the groups, creates that user with role `superadmin`, status `approved`, email verified and the placeholder name "Admin". If the email already exists it is made the approved superadmin. Any other superadmin becomes a normal admin, so changing the email leaves no hidden account with full access. Other users are left alone, so the seed stays safe to re-run. It fails with a clear message if the variable is unset. On that person's first Google sign-in Better Auth finds the row by email and links the Google account to it (Google emails are verified and the row is marked verified). After `db:reset` and `db:seed` the superadmin is the only user. Deploys don't run the seed: on production, run it by hand once the code that knows the role is live.
 
-**Data:** `crew` (`src/db/schema/crew.ts`), one row per Instagram name credited on the channel, so someone who changed handles can have several. Columns: `name`, `instagram` (lowercase, no @, unique, null if they have none), `list` (`members` or `past`), `user_id` (the linked account, unique) and the invite: `invite_email` (unique), `invite_token` and `invite_expires_at`. One account links to one person. Deleting an account leaves its crew row, unlinked.
+**Data:** `crew` (`src/db/schema/crew.ts`), one row per Instagram name credited on the channel, so someone who changed handles can have several. Columns: `name`, `instagram` (lowercase, no @, unique, null if they have none), `list` (`members` or `past`), `user_id` (the linked account, unique) and the invite: `invite_email` (unique), `invite_token` and `invite_expires_at`. One account links to one person. Deleting an account leaves its crew row, unlinked. `crew_handles` holds old and misspelled handles that also count as someone's, one person per handle. Someone's current handle always wins over a row there.
 
-**Import:** `npm run crew:import -- <file>` loads the starting list from a JSON file kept outside the repo, because it holds real names, handles and emails (SEC-4). It prints the database and counts, refuses any database but `development` without `--production`, and runs in one transaction. A person's optional `email` links and approves an existing account, or is reserved until that account first signs in, with no link or expiry. Once the table has rows a second run changes nothing; `--merge` adds people whose handle (or name, if they have no handle) is missing. Nobody's role changes.
+**Import:** `npm run crew:import -- <file>` loads the starting list from a JSON file kept outside the repo, because it holds real names, handles and emails (SEC-4). It prints the database and counts, refuses any database but `development` without `--production`, and runs in one transaction. A person's optional `email` links and approves an existing account, or is reserved until that account first signs in, with no link or expiry. Once the table has rows a second run changes nothing; `--merge` adds people whose handle (or name, if they have no handle) is missing. A handle in `crew_handles` isn't missing, so merged duplicates don't come back. Nobody's role changes.
 
 **Page:** `/members`, option E in `docs/ui/members-v2.html`. Admins and the superadmin only: `listCrew()` calls `requireAdmin()`, which sends signed-out visitors to `/` and everyone else to `/profile`. Admins reach it from a Members tab in the nav, before Profile, which only they see.
 
 - Two tabs with counts. **Members** (open by default) is the crew. **Past credits** is people who appeared on the channel but aren't in the crew; they can't use the portal or be invited until they're moved to Members.
 - Search by name or Instagram. Each row shows the photo or initial, name, handle and a state: Not invited, Invited, Invite expired, Assigned (an email reserved by the import) or Linked. Linked people come first, then Invited and Assigned, then everyone else, by name within each group. Both tabs and search results use this order.
 - Picking a row opens that person in a panel beside the list from 1024 px, or in a bottom sheet below that. It shows only what the state needs: the email field and Create invite link; the invite link with its end date and Copy link; New link once an invite has expired; or the Google email and the Member / Admin toggle. In Past credits it shows Move to members.
-- Everything else is in a three-dot menu (`src/components/ui/action-menu.tsx`) beside the name: Edit details, New link, Cancel invite (Remove email for an assigned one), Unlink account and Move to past credits, each only when it applies. Cancelling, unlinking, and moving someone who is linked or invited, ask first.
+- Below that, the panel lists the person's videos (option B in `docs/ui/credits.html`): role counts that filter the list, then Covers and Extras, newest first, each with the person's roles. Counts cover official covers only (section 6.1), so a cover and its side cam aren't counted twice. Old handles show as "Also credited as".
+- `/members?person=<id>` opens that person on the right tab. The dashboard's credits link to it.
+- **Unmatched credits**, closed by default at the top, lists credits that match nobody. An admin picks who a handle belongs to. A credit with no handle has to be fixed in the description.
+- Everything else is in a three-dot menu (`src/components/ui/action-menu.tsx`) beside the name: Edit details, New link, Cancel invite (Remove email for an assigned one), Unlink account, Merge into another person and Move to past credits, each only when it applies. Cancelling, unlinking, and moving someone who is linked or invited, ask first.
 - The admin's own row says "(you)", with no role toggle and only Edit details in the menu.
 - Admins have a mustard ring and a crown on their photo and a navy Admin badge by their name, in the list, the panel and the sheet. Past credits never shows it, because nobody there has access.
 - **Add person** adds a name and optional Instagram to Members.
@@ -303,7 +320,9 @@ Admins keep the crew list, invite people to the portal and decide who else is an
 
 **Actions** (`src/server/members/actions.ts`, server actions). Each calls `requireAdmin()` and checks its input itself, because server actions can be called by direct POST. Each refreshes the page with `refresh()` on success. The input rules are in `src/lib/crew.ts`.
 
-- `savePerson(id, input)`: adds (`id` null) or edits. Takes a handle with or without @, or a profile link. A handle already on either list is refused.
+- `savePerson(id, input)`: adds (`id` null) or edits. Takes a handle with or without @, or a profile link. A handle already on either list is refused. Changing a handle keeps the old one in `crew_handles`.
+- `assignHandle(handle, id)`: records an unmatched handle as that person's. Refuses a handle that is someone's current one.
+- `mergePerson(id, intoId)`: for one person listed twice. Moves the handles, and so the credits, to `intoId` and deletes `id`. Refuses a person with an account or an invite. It can't be undone; add the person again with their handle to split them.
 - `createInvite(id, email)`: makes a random link that lasts 14 days. An email already invited for someone else, or whose account is already linked, is refused with that person's name. An approved account with no crew row is linked at once, with no link to send.
 - `renewInvite(id)`: a new link and expiry; the old link stops working. `cancelInvite(id)` clears the invite.
 - `moveToPast(id)`: cancels any invite. If the person is linked, their account goes back to `pending` and is signed out everywhere, but stays linked. Refuses the caller's own row and the last admin.

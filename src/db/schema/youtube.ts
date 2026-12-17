@@ -1,4 +1,4 @@
-import { bigint, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { bigint, index, integer, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
 
 // Copy of the crew's YouTube channel, rewritten once a day by
 // src/server/youtube/sync.ts (SRS 6.1). Nothing else writes here.
@@ -29,3 +29,25 @@ export const youtubeVideos = pgTable("youtube_videos", {
   likes: integer("likes").notNull(),
   comments: integer("comments").notNull(),
 });
+
+// Who did what in each video, read from its description. Links to the crew are
+// worked out on read (src/lib/credits.ts), so fixing a handle on /members
+// applies at once and a sync can replace these rows freely.
+export const youtubeCredits = pgTable(
+  "youtube_credits",
+  {
+    id: serial("id").primaryKey(),
+    videoId: text("video_id")
+      .notNull()
+      .references(() => youtubeVideos.id, { onDelete: "cascade" }),
+    // As written in the description.
+    name: text("name").notNull(),
+    // Lowercase, without the @. Null when the description gives none.
+    handle: text("handle"),
+    role: text("role").notNull(),
+    character: text("character"),
+    // Order in the description.
+    position: integer("position").notNull(),
+  },
+  (t) => [index("youtube_credits_video_id_idx").on(t.videoId)],
+);

@@ -8,14 +8,14 @@
 //
 // Admins change the list on /members afterwards, so a second run does nothing
 // once the table has rows. --merge adds the people who are missing and leaves
-// existing rows alone. Someone whose handle was edited counts as missing.
+// existing rows alone. A handle kept as someone's old one isn't missing.
 import "dotenv/config";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { Pool } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-serverless";
 import { eq } from "drizzle-orm";
-import { crew, user } from "../src/db/schema";
+import { crew, crewHandles, user } from "../src/db/schema";
 import { CREW_LISTS, parseEmail, parseInstagram, parseName, type CrewList } from "../src/lib/crew";
 
 type Person = { name: string; instagram: string | null; list: CrewList; email: string | null };
@@ -66,7 +66,8 @@ async function main() {
     const counts = await db.transaction(async (tx) => {
       const existing = await tx.select().from(crew);
       if (existing.length > 0 && !args.includes("--merge")) return null;
-      const handles = new Set(existing.map((c) => c.instagram));
+      const old = await tx.select({ handle: crewHandles.handle }).from(crewHandles);
+      const handles = new Set([...existing.map((c) => c.instagram), ...old.map((h) => h.handle)]);
       const unnamed = new Set(existing.filter((c) => !c.instagram).map((c) => c.name));
       const missing = people.filter((p) => (p.instagram ? !handles.has(p.instagram) : !unnamed.has(p.name)));
 

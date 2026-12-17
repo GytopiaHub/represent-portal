@@ -2,10 +2,11 @@
 
 import Image from "next/image";
 import { useMemo, useState } from "react";
-import type { Video } from "@/server/youtube/queries";
+import type { Cover, Video } from "@/server/youtube/queries";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { formatCompact, formatDate, formatDuration } from "@/lib/channel-stats";
+import { CoverCredits } from "./cover-credits";
 
 const SORTS = {
   newest: { label: "Newest first", fn: (a: Video, b: Video) => b.publishedAt.localeCompare(a.publishedAt) },
@@ -21,7 +22,7 @@ const PAGE = 24;
 // The LCP thumbnail is somewhere in the first row, which is up to 4 wide at xl.
 const FIRST_ROW = 4;
 
-export function VideoList({ videos }: { videos: Video[] }) {
+export function VideoList({ videos }: { videos: Cover[] }) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortKey>("newest");
   const [limit, setLimit] = useState(PAGE);
@@ -54,9 +55,9 @@ export function VideoList({ videos }: { videos: Video[] }) {
       {shown.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted-foreground">No covers match &quot;{query}&quot;.</p>
       ) : (
-        <ul className="grid gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <ul className="grid items-start gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {shown.slice(0, limit).map((v, i) => (
-            <li key={v.id}>
+            <li key={v.id} className="flex min-w-0 flex-col gap-2">
               <a
                 href={`https://www.youtube.com/watch?v=${v.id}`}
                 target="_blank"
@@ -83,6 +84,7 @@ export function VideoList({ videos }: { videos: Video[] }) {
                   {formatDate(v.publishedAt)} · {formatCompact(v.views)} views · {formatCompact(v.likes)} likes
                 </p>
               </a>
+              {v.people.length > 0 && <CoverCredits title={v.title} people={v.people} />}
             </li>
           ))}
         </ul>

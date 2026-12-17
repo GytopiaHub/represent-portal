@@ -13,7 +13,7 @@ export async function GET(request: Request) {
   }
   try {
     const result = await syncVideos();
-    console.log(`Synced ${result.videos} videos.`);
+    console.log(`Synced ${result.videos} videos and ${result.credits} credits.`);
     return Response.json(result);
   } catch (err) {
     console.error("Video sync failed:", err instanceof Error ? err.message : err);

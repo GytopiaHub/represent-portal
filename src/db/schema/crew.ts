@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm";
-import { pgEnum, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
+import { index, integer, pgEnum, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
 // Relative, not "@/lib", so drizzle-kit can load this file without tsconfig paths.
 import { CREW_LISTS } from "../../lib/crew";
 import { user } from "./auth";
@@ -29,6 +29,20 @@ export const crew = pgTable("crew", {
     .defaultNow()
     .$onUpdate(() => new Date()),
 });
+
+// Old and misspelled Instagram names that video credits still use for someone.
+// A handle that is someone's current one always wins over a row here.
+export const crewHandles = pgTable(
+  "crew_handles",
+  {
+    // Lowercase, without the @.
+    handle: text("handle").primaryKey(),
+    crewId: integer("crew_id")
+      .notNull()
+      .references(() => crew.id, { onDelete: "cascade" }),
+  },
+  (t) => [index("crew_handles_crew_id_idx").on(t.crewId)],
+);
 
 export const crewRelations = relations(crew, ({ one }) => ({
   user: one(user, { fields: [crew.userId], references: [user.id] }),

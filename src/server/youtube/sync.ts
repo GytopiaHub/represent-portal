@@ -1,6 +1,6 @@
 import "server-only";
 import { getTableColumns, ne, notInArray, sql } from "drizzle-orm";
-import { db, youtubeChannel, youtubeVideos } from "@/db";
+import { db, youtubeChannel, youtubeCredits, youtubeVideos } from "@/db";
 import { fetchChannel } from "./api";
 
 // Any constant works, as long as no other advisory lock uses it.
@@ -15,7 +15,9 @@ export async function syncVideos() {
   if (videos.length === 0) throw new Error("YouTube returned no videos, so nothing was saved.");
 
   const syncedAt = new Date();
+  // Drizzle ignores the credits key here, which has its own table.
   const rows = videos.map((v) => ({ ...v, publishedAt: new Date(v.publishedAt) }));
+  const credits = videos.flatMap((v) => v.credits.map((c, position) => ({ ...c, videoId: v.id, position })));
   const c = getTableColumns(youtubeVideos);
   const incoming = (column: { name: string }) => sql`excluded.${sql.identifier(column.name)}`;
 
@@ -50,7 +52,10 @@ export async function syncVideos() {
         rows.map((r) => r.id),
       ),
     );
+
+    await tx.delete(youtubeCredits);
+    if (credits.length > 0) await tx.insert(youtubeCredits).values(credits);
   });
 
-  return { videos: rows.length, syncedAt: syncedAt.toISOString() };
+  return { videos: rows.length, credits: credits.length, syncedAt: syncedAt.toISOString() };
 }
