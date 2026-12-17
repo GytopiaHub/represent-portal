@@ -174,6 +174,27 @@ export async function moveToMembers(id: number): Promise<ActionResult> {
   return result;
 }
 
+// Disconnects the Google account and takes away its access. The account itself
+// stays, so its calendar settings are still there if the person is invited
+// back. userId is the account the admin saw, in case the row was relinked since.
+export async function unlinkAccount(id: number, userId: string): Promise<ActionResult> {
+  const me = await requireAdmin();
+  if (!isId(id) || typeof userId !== "string") return fail(GONE);
+  if (userId === me.id) return fail("You can't unlink yourself. Ask another admin.");
+  const result = await db.transaction(async (tx): Promise<ActionResult> => {
+    const [person] = await tx.select().from(crew).where(eq(crew.id, id)).for("update");
+    if (!person || person.userId !== userId) return fail(GONE);
+    if (await isLastAdmin(tx, userId)) return fail(LAST_ADMIN);
+    await tx.update(crew).set({ userId: null }).where(eq(crew.id, id));
+    // Back to member, so linking the account again later can't quietly make it an admin.
+    await tx.update(user).set({ status: "pending", role: "member" }).where(eq(user.id, userId));
+    await tx.delete(session).where(eq(session.userId, userId));
+    return { ok: true };
+  });
+  if (result.ok) refresh();
+  return result;
+}
+
 export async function setRole(userId: string, role: AssignableRole): Promise<ActionResult> {
   const me = await requireAdmin();
   if (!ASSIGNABLE_ROLES.includes(role)) return fail("Unknown role.");

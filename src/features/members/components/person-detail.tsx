@@ -14,6 +14,7 @@ import {
   renewInvite,
   savePerson,
   setRole,
+  unlinkAccount,
   type ActionResult,
 } from "@/server/members/actions";
 import type { CrewRow } from "@/server/members/queries";
@@ -119,6 +120,71 @@ function Account({ person, pending, run }: SectionProps) {
             ))}
           </div>
         )}
+      {/* unlinkAccount refuses your own account, so don't offer it. */}
+      {!person.isViewer && <Unlink person={person} accountId={account.id} pending={pending} run={run} />}
+    </div>
+  );
+}
+
+function Unlink({ person, accountId, pending, run }: SectionProps & { accountId: string }) {
+  const [confirming, setConfirming] = useState(false);
+  if (!confirming) {
+    return (
+      <Button
+        variant="destructive"
+        className={cn(ACTION, "self-start")}
+        disabled={pending}
+        onClick={() => setConfirming(true)}
+      >
+        Unlink account
+      </Button>
+    );
+  }
+  return (
+    <Confirm
+      label="Confirm unlink"
+      message={
+        person.list === "members"
+          ? `${person.email} will be signed out and lose access. ${person.name} stays on the list and can be invited again.`
+          : `${person.email} will no longer be linked to ${person.name}.`
+      }
+      action="Unlink"
+      cancel="Keep linked"
+      pending={pending}
+      onConfirm={() => run(() => unlinkAccount(person.id, accountId), () => setConfirming(false))}
+      onCancel={() => setConfirming(false)}
+    />
+  );
+}
+
+function Confirm({
+  label,
+  message,
+  action,
+  cancel,
+  pending,
+  onConfirm,
+  onCancel,
+}: {
+  label: string;
+  message: string;
+  action: string;
+  cancel: string;
+  pending: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex w-full flex-col gap-2 rounded-xl bg-muted p-3">
+      <p className="text-sm font-semibold wrap-anywhere">{message}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="destructive" className={ACTION} disabled={pending} onClick={onConfirm}>
+          {action}
+        </Button>
+        <Button variant="outline" className={ACTION} disabled={pending} onClick={onCancel}>
+          {cancel}
+        </Button>
+      </div>
     </div>
   );
 }
@@ -251,21 +317,19 @@ function MoveToPast({ person, pending, run }: SectionProps) {
     );
   }
   return (
-    <div role="group" aria-label="Confirm move" className="flex w-full flex-col gap-2 rounded-xl bg-muted p-3">
-      <p className="text-sm font-semibold">
-        {person.state === "linked"
+    <Confirm
+      label="Confirm move"
+      message={
+        person.state === "linked"
           ? `${person.name} will be signed out and lose access to the portal.`
-          : `${person.name}'s invite will be cancelled.`}
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="destructive" className={ACTION} disabled={pending} onClick={move}>
-          Move
-        </Button>
-        <Button variant="outline" className={ACTION} disabled={pending} onClick={() => setConfirming(false)}>
-          Keep in members
-        </Button>
-      </div>
-    </div>
+          : `${person.name}'s invite will be cancelled.`
+      }
+      action="Move"
+      cancel="Keep in members"
+      pending={pending}
+      onConfirm={move}
+      onCancel={() => setConfirming(false)}
+    />
   );
 }
 
