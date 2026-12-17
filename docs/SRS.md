@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 3.9 · **Date:** 2026-12-17 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 3.10 · **Date:** 2026-12-17 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v3.10:** Admins stand out in the crew list (section 6.5) with a crown, a ring and an Admin badge. The crown joins the doodles (section 5.1).
 > - **v3.9:** The crew list (section 6.5) shows linked people first, then invited, then everyone else.
 > - **v3.8:** Joining is by invite (sections 6.4, 6.5, 6.8). A new `crew` table lists everyone credited on the channel, each with an Instagram name that an admin can link to one Google account through an invite link. Members and Past credits replace the Members and Requests tabs, and uninvited Google accounts can no longer sign up. `npm run crew:import` loads the starting list from a private file, so production needs one run after this deploys. UI option E chosen in `docs/ui/members-v2.html`.
 > - **v3.7:** `BOOTSTRAP_ADMIN_EMAIL` is now `SUPERADMIN_EMAIL`, to match the role. The Google buttons on the landing page (section 6.7) and calendar page (section 6.6) work again after a failed or slow request, or after pressing Back from Google.
@@ -125,7 +126,7 @@ A crew portal where members run song covers (crews, recruiting, scheduling), bro
 - **Tokens** are in `src/app/globals.css`. The page tokens assume white text on blue; `.surface`, `.bg-card` and `[data-slot="card"]` switch the foreground, muted, border and ring tokens to their light-surface values, so shadcn classes read correctly on both. Mustard is for selected states, highlights and doodles, never for text on white.
 - **Typography** via `next/font`: "Gaegu" (bold) for page headings and the RepresENT wordmark, "Nunito" for everything else.
 - **Dropdowns** use `Select` in `src/components/ui/select.tsx` (Base UI), never a native `<select>`, whose open list ignores the app's fonts. The list is a light card in Nunito: periwinkle for the highlighted item, mustard and a check mark for the selected one.
-- **Doodles** (`src/components/brand/doodle.tsx`): the hearts, sun rays and squiggle from the banner, in mustard, decorative and hidden from screen readers. Used sparingly (dashboard totals, sidebar foot, sign-in and profile cards) and never placed over text.
+- **Doodles** (`src/components/brand/doodle.tsx`): the hearts, sun rays and squiggle from the banner, in mustard, decorative and hidden from screen readers. Used sparingly (dashboard totals, sidebar foot, sign-in and profile cards). A crown with an ink outline marks admins on `/members`. Never placed over text.
 - **Logo:** the channel avatar at `/public/logo.png` (circle, transparent corners), also the favicon.
 - **UI options:** before a new page or a redesign is built, it gets a self-contained `docs/ui/<page>.html` showing five options (**A** to **E**), each viewable at phone and desktop width. The chosen option is marked with a "Chosen" badge and date, and the files stay in the repo for reference.
 
@@ -286,7 +287,8 @@ Admins keep the crew list, invite people to the portal and decide who else is an
 - Two tabs with counts. **Members** (open by default) is the crew. **Past credits** is people who appeared on the channel but aren't in the crew; they can't use the portal or be invited until they're moved to Members.
 - Search by name or Instagram. Each row shows the photo or initial, name, handle and a state: Not invited, Invited, Invite expired, Assigned (an email reserved by the import) or Linked. Linked people come first, then Invited and Assigned, then everyone else, by name within each group. Both tabs and search results use this order.
 - Picking a row opens that person's controls: in a panel beside the list from 1024 px, in a bottom sheet below that. Depending on the state they are an email field and Create invite link; the link with its end date, Copy link, New link and Cancel invite; or the Google email and the Member / Admin toggle. Edit and the move button are always at the foot. Moving someone who is linked or invited asks first.
-- The admin's own row says "(you)", with a role badge in place of the toggle and no move button.
+- The admin's own row says "(you)", with no role toggle or move button.
+- Admins have a mustard ring and a crown on their photo and a navy Admin badge by their name, in the list, the panel and the sheet. Past credits never shows it, because nobody there has access.
 - **Add person** adds a name and optional Instagram to Members.
 - Approved accounts with no crew row are listed at the top as "Not linked to anyone yet". The superadmin is left out of that list, and can't be put on the crew list.
 - An action that fails shows its message with that person.

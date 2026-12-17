@@ -3,10 +3,12 @@
 import { Dialog } from "@base-ui/react/dialog";
 import Image from "next/image";
 import { useState, useSyncExternalStore } from "react";
+import { Doodle } from "@/components/brand/doodle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { CrewList, CrewState } from "@/lib/crew";
+import { isAdminRole } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import type { CrewRow, MembersData } from "@/server/members/queries";
 import { PersonDetail, PersonForm } from "./person-detail";
@@ -209,16 +211,25 @@ function StateBadge({ state }: { state: CrewState }) {
   return <Badge className={cn("h-6 px-2.5 font-bold", className)}>{label}</Badge>;
 }
 
+// Someone moved to Past credits keeps their role but has no access, so they
+// aren't shown as an admin.
+const isAdmin = (person: CrewRow) =>
+  person.list === "members" && person.account !== null && isAdminRole(person.account.role);
+
 function Person({ person, heading = false }: { person: CrewRow; heading?: boolean }) {
   const Name = heading ? "h2" : "p";
   return (
     <div className="flex min-w-0 items-center gap-3">
       <Avatar person={person} />
       <div className="min-w-0">
-        <Name className="truncate font-bold">
-          {person.name}
-          {person.isViewer && <span className="font-normal text-muted-foreground"> (you)</span>}
-        </Name>
+        <div className="flex items-center gap-2">
+          <Name className="truncate font-bold">
+            {person.name}
+            {person.isViewer && <span className="font-normal text-muted-foreground"> (you)</span>}
+          </Name>
+          {/* Navy, because mustard already means Invited. */}
+          {isAdmin(person) && <Badge className="bg-ink font-extrabold text-white">Admin</Badge>}
+        </div>
         <p className="truncate text-sm text-muted-foreground">
           {person.instagram ? `@${person.instagram}` : "No Instagram"}
         </p>
@@ -228,6 +239,16 @@ function Person({ person, heading = false }: { person: CrewRow; heading?: boolea
 }
 
 function Avatar({ person }: { person: CrewRow }) {
+  if (!isAdmin(person)) return <Photo person={person} />;
+  return (
+    <div className="relative shrink-0 rounded-full ring-3 ring-accent">
+      <Photo person={person} />
+      <Doodle kind="crown" className="absolute -top-2.5 -right-2 w-6 rotate-16 fill-accent text-ink" />
+    </div>
+  );
+}
+
+function Photo({ person }: { person: CrewRow }) {
   if (person.account?.image) {
     // Google profile photos load straight from Google, so skip the optimizer.
     return (
