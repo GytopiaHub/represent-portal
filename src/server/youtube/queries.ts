@@ -16,15 +16,18 @@ export type CoverPerson = {
 };
 export type Cover = Video & { people: CoverPerson[] };
 
-export type VideosResult =
+// isAdmin: whether the viewer can start a sync.
+export type VideosResult = { isAdmin: boolean } & (
   | { ok: true; channel: Channel; covers: Cover[]; syncedAt: string; now: string }
-  | { ok: false; message: string };
+  | { ok: false; message: string }
+);
 
 // Reads the copy that sync.ts saves once a day. Not cached: the queries are
 // small, on a page that already reads the session from the database. The
 // figures are public on YouTube, but the dashboard is for the crew.
 export async function getChannelData(): Promise<VideosResult> {
   const viewer = await requireUser();
+  const isAdmin = isAdminRole(viewer.role);
   try {
     const [row, videos, credits, people, oldHandles] = await Promise.all([
       db.query.youtubeChannel.findFirst(),
@@ -33,9 +36,8 @@ export async function getChannelData(): Promise<VideosResult> {
       db.select({ id: crew.id, name: crew.name, instagram: crew.instagram }).from(crew),
       db.select().from(crewHandles),
     ]);
-    if (!row) return { ok: false, message: "The videos haven't been synced from YouTube yet." };
+    if (!row) return { isAdmin, ok: false, message: "The videos haven't been synced from YouTube yet." };
     const match = creditMatcher(people, oldHandles);
-    const isAdmin = isAdminRole(viewer.role);
     // One entry per person, so someone who danced and edited is listed once.
     const byVideo = new Map<string, Map<string, CoverPerson>>();
     for (const c of credits) {
@@ -49,6 +51,7 @@ export async function getChannelData(): Promise<VideosResult> {
     }
     const { title, handle, subscribers, views, syncedAt } = row;
     return {
+      isAdmin,
       ok: true,
       channel: { title, handle, subscribers, views },
       covers: videos
@@ -59,6 +62,6 @@ export async function getChannelData(): Promise<VideosResult> {
     };
   } catch (err) {
     console.error(err instanceof Error ? err.message : err);
-    return { ok: false, message: "Couldn't load videos. Try again in a few minutes." };
+    return { isAdmin, ok: false, message: "Couldn't load videos. Try again in a few minutes." };
   }
 }

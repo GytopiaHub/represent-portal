@@ -123,7 +123,7 @@ export function CrewBrowser({
           onChange={(e) => setSearch(e.target.value)}
           className="h-11 rounded-xl px-4"
         />
-        <div className="lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-5">
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start lg:gap-5">
           <div className="overflow-hidden rounded-2xl bg-card text-card-foreground shadow-[0_6px_0_var(--card-shadow)]">
             {shown.length === 0 ? (
               <p className="p-4 text-center text-sm text-muted-foreground">

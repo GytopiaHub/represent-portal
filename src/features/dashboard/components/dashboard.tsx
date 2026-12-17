@@ -4,6 +4,7 @@ import { getChannelData } from "@/server/youtube/queries";
 import { daysSince, formatCompact } from "@/lib/channel-stats";
 import { ChannelExplorer } from "./channel-explorer";
 import { LocalTime } from "./local-time";
+import { SyncButton } from "./sync-button";
 
 export async function Dashboard() {
   const data = await getChannelData();
@@ -12,11 +13,16 @@ export async function Dashboard() {
       <Card className="px-6" role="alert">
         <p className="font-medium">Channel data is unavailable</p>
         <p className="text-sm text-muted-foreground">{data.message}</p>
+        {data.isAdmin && (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <SyncButton />
+          </div>
+        )}
       </Card>
     );
   }
 
-  const { channel, covers, syncedAt, now } = data;
+  const { channel, covers, syncedAt, now, isAdmin } = data;
   // Measured from now, because the last sync can be a day old.
   const latest = covers[0];
   const sinceLast = latest ? daysSince(latest.publishedAt, new Date(now)) : null;
@@ -29,9 +35,12 @@ export async function Dashboard() {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-xs font-semibold">
-        {channel.title} ({channel.handle}) · Updated <LocalTime iso={syncedAt} />
-      </p>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p className="text-xs font-semibold">
+          {channel.title} ({channel.handle}) · Updated <LocalTime iso={syncedAt} />
+        </p>
+        {isAdmin && <SyncButton />}
+      </div>
       {/* The doodles take their own slot beside the subscriber count, so they
           never sit over text at any width. */}
       <section aria-label="Channel totals" className="flex flex-wrap items-end gap-x-7 gap-y-3">

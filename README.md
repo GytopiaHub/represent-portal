@@ -20,7 +20,7 @@ npm run dev
 
 ### Daily video sync
 
-The dashboard reads the channel's videos from Postgres, with the credits found in their descriptions (SRS 6.1). In production, Vercel Cron refreshes them every day between 06:00 and 06:59 Singapore time (`vercel.json`, in UTC). It doesn't run locally or on previews. To run it by hand, for example to fill the tables after a first deploy:
+The dashboard reads the channel's videos from Postgres, with the credits found in their descriptions (SRS 6.1). In production, Vercel Cron refreshes them every day between 06:00 and 06:59 Singapore time (`vercel.json`, in UTC). It doesn't run locally or on previews. Admins can also press Sync now on the dashboard, for example after a deploy that changes what the sync stores. To run it without signing in:
 
 ```bash
 curl -H "Authorization: Bearer <CRON_SECRET>" http://localhost:3000/api/cron/sync-videos
