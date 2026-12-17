@@ -22,6 +22,10 @@ export type CrewRow = {
 // unlinked: accounts that can use the portal but have no crew row yet.
 export type MembersData = { people: CrewRow[]; unlinked: { id: string; name: string; email: string }[] };
 
+// Linked people first, then anyone with a live invite or a reserved email. An
+// expired invite needs a new link, so it sits with the people not invited.
+const STATE_ORDER: Record<CrewState, number> = { linked: 0, invited: 1, assigned: 1, expired: 2, none: 2 };
+
 // Not cached: it reads the session, and admins expect to see an accepted
 // invite straight away. The superadmin is left out for every viewer (SRS 6.5),
 // so the browser never receives their row.
@@ -67,5 +71,7 @@ export async function listCrew(): Promise<MembersData> {
       isViewer: c.userId === viewer.id,
     };
   });
+  // The sort is stable, so each group keeps the query's name order.
+  people.sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state]);
   return { people, unlinked };
 }
