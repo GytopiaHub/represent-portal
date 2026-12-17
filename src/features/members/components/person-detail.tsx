@@ -162,12 +162,6 @@ export function PersonDetail({
           {error}
         </p>
       )}
-      {mode !== "edit" && person.oldHandles.length > 0 && (
-        <p className="text-sm wrap-anywhere">
-          <span className="text-muted-foreground">Also credited as: </span>
-          {person.oldHandles.map((h) => `@${h}`).join(", ")}
-        </p>
-      )}
       {mode !== "edit" && <PersonVideos person={person} videos={videos} />}
     </div>
   );

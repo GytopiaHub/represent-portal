@@ -123,7 +123,8 @@ export function CrewBrowser({
           onChange={(e) => setSearch(e.target.value)}
           className="h-11 rounded-xl px-4"
         />
-        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start lg:gap-5">
+        {/* Even on small laptops, where 45% would squash the panel. */}
+        <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 xl:grid-cols-[minmax(0,55fr)_minmax(0,45fr)]">
           <div className="overflow-hidden rounded-2xl bg-card text-card-foreground shadow-[0_6px_0_var(--card-shadow)]">
             {shown.length === 0 ? (
               <p className="p-4 text-center text-sm text-muted-foreground">
@@ -272,6 +273,11 @@ function Person({ person, as: Name = "p" }: { person: CrewRow; as?: "p" | "h2" |
         <p className={cn("text-sm text-muted-foreground", inRow ? "truncate" : "wrap-anywhere")}>
           {person.instagram ? `@${person.instagram}` : "No Instagram"}
         </p>
+        {!inRow && person.oldHandles.length > 0 && (
+          <p className="text-sm wrap-anywhere text-muted-foreground">
+            Also {person.oldHandles.map((h) => `@${h}`).join(", ")}
+          </p>
+        )}
       </div>
     </div>
   );
