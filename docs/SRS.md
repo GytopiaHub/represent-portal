@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 3.11 · **Date:** 2026-12-17 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 3.12 · **Date:** 2026-12-17 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v3.12:** The person panel on `/members` (section 6.5) is simpler. Edit, New link, Cancel invite, Unlink account and Move to past credits are in a three-dot menu, and cancelling an invite asks first.
 > - **v3.11:** Admins and the superadmin can unlink a Google account from a person (section 6.5). It removes the account's access, and the person can be invited again.
 > - **v3.10:** Admins stand out in the crew list (section 6.5) with a crown, a ring and an Admin badge. The crown joins the doodles (section 5.1).
 > - **v3.9:** The crew list (section 6.5) shows linked people first, then invited, then everyone else.
@@ -287,8 +288,9 @@ Admins keep the crew list, invite people to the portal and decide who else is an
 
 - Two tabs with counts. **Members** (open by default) is the crew. **Past credits** is people who appeared on the channel but aren't in the crew; they can't use the portal or be invited until they're moved to Members.
 - Search by name or Instagram. Each row shows the photo or initial, name, handle and a state: Not invited, Invited, Invite expired, Assigned (an email reserved by the import) or Linked. Linked people come first, then Invited and Assigned, then everyone else, by name within each group. Both tabs and search results use this order.
-- Picking a row opens that person's controls: in a panel beside the list from 1024 px, in a bottom sheet below that. Depending on the state they are an email field and Create invite link; the link with its end date, Copy link, New link and Cancel invite; or the Google email, the Member / Admin toggle (Members only) and Unlink account. Edit and the move button are always at the foot. Unlinking, and moving someone who is linked or invited, ask first.
-- The admin's own row says "(you)", with no role toggle, Unlink account or move button.
+- Picking a row opens that person in a panel beside the list from 1024 px, or in a bottom sheet below that. It shows only what the state needs: the email field and Create invite link; the invite link with its end date and Copy link; New link once an invite has expired; or the Google email and the Member / Admin toggle. In Past credits it shows Move to members.
+- Everything else is in a three-dot menu (`src/components/ui/action-menu.tsx`) beside the name: Edit details, New link, Cancel invite (Remove email for an assigned one), Unlink account and Move to past credits, each only when it applies. Cancelling, unlinking, and moving someone who is linked or invited, ask first.
+- The admin's own row says "(you)", with no role toggle and only Edit details in the menu.
 - Admins have a mustard ring and a crown on their photo and a navy Admin badge by their name, in the list, the panel and the sheet. Past credits never shows it, because nobody there has access.
 - **Add person** adds a name and optional Instagram to Members.
 - Approved accounts with no crew row are listed at the top as "Not linked to anyone yet". The superadmin is left out of that list, and can't be put on the crew list.
