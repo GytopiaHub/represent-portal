@@ -4,83 +4,22 @@ import Image from "next/image";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { formatDate, formatDuration } from "@/lib/channel-stats";
-import { compareRoles } from "@/lib/credits";
-import { cn } from "@/lib/utils";
 import type { CrewRow, MembersData } from "@/server/members/queries";
 
 const PAGE = 12;
 
 type Videos = MembersData["videos"];
 
-// Option B in docs/ui/credits.html: role counts that filter the list. Extras
-// stay out of the counts, so a cover and its side cam aren't counted twice.
+// Based on option B in docs/ui/credits.html, without its role filter.
 export function PersonVideos({ person, videos }: { person: CrewRow; videos: Videos }) {
-  const [role, setRole] = useState<string | null>(null);
-
-  const covers = person.videos.filter((v) => videos[v.id].isCover);
-  const extras = person.videos.filter((v) => !videos[v.id].isCover);
-  const counts = new Map<string, number>();
-  for (const v of covers) {
-    for (const r of new Set(v.credits.map((c) => c.role))) counts.set(r, (counts.get(r) ?? 0) + 1);
-  }
-  const roles = [...counts.keys()].sort(compareRoles);
-  // A merge or a sync can take away the role that was picked.
-  const picked = role !== null && counts.has(role) ? role : null;
-  const inRole = (list: CrewRow["videos"]) =>
-    picked === null ? list : list.filter((v) => v.credits.some((c) => c.role === picked));
-
   return (
     <section aria-label={`Videos with ${person.name}`} className="flex flex-col gap-3 border-t border-border pt-4">
-      {person.videos.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No video credits yet.</p>
-      ) : (
-        <>
-          {roles.length > 0 && (
-            <div role="group" aria-label="Role" className="flex flex-wrap gap-1.5">
-              <RoleChip label="All" count={covers.length} pressed={picked === null} onClick={() => setRole(null)} />
-              {roles.map((r) => (
-                <RoleChip
-                  key={r}
-                  label={r}
-                  count={counts.get(r) ?? 0}
-                  pressed={picked === r}
-                  onClick={() => setRole(r)}
-                />
-              ))}
-            </div>
-          )}
-          {/* Keyed so each filter starts from the top of its list. */}
-          <VideoRows key={`covers-${picked}`} title="Covers" list={inRole(covers)} videos={videos} />
-          <VideoRows key={`extras-${picked}`} title="Extras" list={inRole(extras)} videos={videos} />
-        </>
+      {person.videos.length === 0 && (
+        <p className="text-sm text-muted-foreground">Not listed as a dancer in any video yet.</p>
       )}
+      <VideoRows title="Covers" list={person.videos.filter((v) => videos[v.id].isCover)} videos={videos} />
+      <VideoRows title="Extras" list={person.videos.filter((v) => !videos[v.id].isCover)} videos={videos} />
     </section>
-  );
-}
-
-function RoleChip({
-  label,
-  count,
-  pressed,
-  onClick,
-}: {
-  label: string;
-  count: number;
-  pressed: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      onClick={onClick}
-      className={cn(
-        "min-h-11 cursor-pointer rounded-4xl border border-input bg-white px-3.5 text-sm font-bold outline-none hover:bg-secondary focus-visible:ring-[3px] focus-visible:ring-ring",
-        pressed && "border-primary bg-primary text-primary-foreground hover:bg-primary",
-      )}
-    >
-      {label} {count}
-    </button>
   );
 }
 

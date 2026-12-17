@@ -2,15 +2,14 @@
 
 import Link from "next/link";
 import { useId, useState } from "react";
-import { compareRoles, creditLabel, isDancerRole } from "@/lib/credits";
+import { compareRoles, creditLabel } from "@/lib/credits";
 import type { CoverPerson } from "@/server/youtube/queries";
 
 const FACES = 5;
 
 const GROUPS: { label: string; has: (role: string) => boolean }[] = [
-  { label: "Dancers", has: (role) => isDancerRole(role) && role !== "Backup" },
+  { label: "Dancers", has: (role) => role !== "Backup" },
   { label: "Backup", has: (role) => role === "Backup" },
-  { label: "Crew", has: (role) => !isDancerRole(role) },
 ];
 
 // Option C in docs/ui/credits.html: a row of initials that opens the credits
