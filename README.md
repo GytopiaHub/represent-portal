@@ -16,7 +16,17 @@ npm run dev
 
 ## Environment
 
-`DATABASE_URL` and `DEV_DB_ENDPOINT` (the Neon `development` branch), `YOUTUBE_API_KEY` and `YOUTUBE_CHANNEL_HANDLE` (the channel dashboard at `/dashboard`, and the YouTube link on the landing page), and the sign-in variables below. See [.env.example](.env.example) and SRS section 2.2. In production, set them in Vercel, except `DEV_DB_ENDPOINT` and `SUPERADMIN_EMAIL`, which only local scripts read. Vercel's Production `DATABASE_URL` is the production branch and its Preview `DATABASE_URL` is the `development` branch. Vercel also needs access to System Environment Variables turned on, because the build reads `VERCEL_ENV`.
+`DATABASE_URL` and `DEV_DB_ENDPOINT` (the Neon `development` branch), `YOUTUBE_API_KEY` and `YOUTUBE_CHANNEL_HANDLE` (the channel dashboard at `/dashboard`, and the YouTube link on the landing page), `CRON_SECRET` (the daily video sync), and the sign-in variables below. See [.env.example](.env.example) and SRS section 2.2. In production, set them in Vercel, except `DEV_DB_ENDPOINT` and `SUPERADMIN_EMAIL`, which only local scripts read. Vercel's Production `DATABASE_URL` is the production branch and its Preview `DATABASE_URL` is the `development` branch. Vercel also needs access to System Environment Variables turned on, because the build reads `VERCEL_ENV`.
+
+### Daily video sync
+
+The dashboard reads the channel's videos from Postgres. In production, Vercel Cron refreshes them every day between 06:00 and 06:59 Singapore time (`vercel.json`, in UTC). It doesn't run locally or on previews. To run it by hand, for example to fill the tables after a first deploy:
+
+```bash
+curl -H "Authorization: Bearer <CRON_SECRET>" http://localhost:3000/api/cron/sync-videos
+```
+
+Generate the secret with `openssl rand -hex 32`. In production, set it in Vercel before deploying, and use your own domain in the command. Runs are listed under Cron Jobs in the Vercel project. See SRS 6.1.
 
 ### Google sign-in
 

@@ -25,8 +25,8 @@ const within = (p: Period, all: string) => (p === "12m" ? "in the last 12 months
 
 // Figures cover official covers published in the chosen period, with their lifetime
 // counts. The Data API has no per-period view or subscriber totals.
-export function ChannelExplorer({ covers, fetchedAt }: { covers: Video[]; fetchedAt: string }) {
-  const now = useMemo(() => new Date(fetchedAt), [fetchedAt]);
+export function ChannelExplorer({ covers, nowIso }: { covers: Video[]; nowIso: string }) {
+  const now = useMemo(() => new Date(nowIso), [nowIso]);
   const periods = useMemo(() => periodsFor(covers, now), [covers, now]);
   const [period, setPeriod] = useState<Period>("12m");
 

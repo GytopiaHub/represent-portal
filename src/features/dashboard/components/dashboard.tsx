@@ -19,10 +19,10 @@ export async function Dashboard() {
     );
   }
 
-  const { channel, covers, fetchedAt } = data;
-  // Measured from the fetch time so the figures match the cached data.
+  const { channel, covers, syncedAt, now } = data;
+  // Measured from now, because the last sync can be a day old.
   const latest = covers[0];
-  const sinceLast = latest ? daysSince(latest.publishedAt, new Date(fetchedAt)) : null;
+  const sinceLast = latest ? daysSince(latest.publishedAt, new Date(now)) : null;
   const lastCover =
     sinceLast === null
       ? "No covers yet"
@@ -33,7 +33,7 @@ export async function Dashboard() {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-xs font-semibold">
-        {channel.title} ({channel.handle}) · Updated <LocalTime iso={fetchedAt} />
+        {channel.title} ({channel.handle}) · Updated <LocalTime iso={syncedAt} />
       </p>
       {/* The doodles take their own slot beside the subscriber count, so they
           never sit over text at any width. */}
@@ -53,7 +53,7 @@ export async function Dashboard() {
           <span>{lastCover}</span>
         </p>
       </section>
-      <ChannelExplorer covers={covers} fetchedAt={fetchedAt} />
+      <ChannelExplorer covers={covers} nowIso={now} />
     </div>
   );
 }
