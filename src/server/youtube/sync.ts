@@ -1,18 +1,21 @@
 import "server-only";
 import { getTableColumns, ne, notInArray, sql } from "drizzle-orm";
 import { db, youtubeChannel, youtubeCredits, youtubeVideos } from "@/db";
+import { isOfficialCover } from "@/lib/covers";
 import { fetchChannel } from "./api";
 
 // Any constant works, as long as no other advisory lock uses it.
 const SYNC_LOCK = 610_001;
 
-// Replaces the stored copy of the channel with what YouTube has now. Safe to
+// Replaces the stored copy of the channel with what YouTube has now, official
+// covers only: extras are never saved, and stored ones are deleted. Safe to
 // run again: Vercel can call a cron job twice, or skip a day.
 export async function syncVideos() {
   // Everything is fetched before the first write, so a YouTube failure leaves
   // the last good copy in place.
-  const { id, channel, videos } = await fetchChannel();
-  if (videos.length === 0) throw new Error("YouTube returned no videos, so nothing was saved.");
+  const { id, channel, videos: uploads } = await fetchChannel();
+  const videos = uploads.filter((v) => isOfficialCover(v.title));
+  if (videos.length === 0) throw new Error("YouTube returned no official covers, so nothing was saved.");
 
   const syncedAt = new Date();
   // Drizzle ignores the credits key here, which has its own table.

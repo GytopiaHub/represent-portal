@@ -15,8 +15,8 @@ export const youtubeChannel = pgTable("youtube_channel", {
   syncedAt: timestamp("synced_at").notNull(),
 });
 
-// Every public upload, extras included. The official cover rule runs on read,
-// so a new extra tag applies without waiting for a sync.
+// Official covers only (src/lib/covers.ts). The rule also runs on read, so a
+// new extra tag hides its videos before the next sync deletes them.
 export const youtubeVideos = pgTable("youtube_videos", {
   // YouTube's video ID.
   id: text("id").primaryKey(),

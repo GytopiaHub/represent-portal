@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 3.17 · **Date:** 2026-12-18 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 3.18 · **Date:** 2026-12-21 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v3.18:** Only official covers are stored. The sync no longer saves side cams, vlogs and other extras, and deletes the ones already stored (section 6.1). The person panel on `/members` lists covers only (section 6.5).
 > - **v3.17:** `/members` is as wide as the other pages, and the list and the person panel share it 55 / 45 (section 6.5). Old handles show under the current one.
 > - **v3.16:** Only dancers count as being in a video. Other roles are still stored but no longer shown on dashboard covers or `/members` (sections 6.1, 6.5), and the role filter on a person's videos is gone.
 > - **v3.15:** Admins can sync from YouTube at any time with a Sync now button on the dashboard (section 6.1). On `/members`, the list is the wide column again and the person panel the narrow one (section 6.5).
@@ -193,8 +194,7 @@ A second official version of a song (for example a 14-dancer re-film) counts as 
 **Data source:** the dashboard reads two tables in Postgres (`src/db/schema/youtube.ts`) and never calls YouTube itself.
 
 - `youtube_channel`: one row with the channel's title, handle, subscribers, views and the time of the last sync.
-- `youtube_videos`: every public upload, extras included. Thumbnails are stored as URLs. The official cover rule runs on read, so a new extra tag applies without waiting for a sync.
-
+- `youtube_videos`: official covers only. Thumbnails are stored as URLs. The cover rule also runs on read, so a new extra tag hides its videos at once and the next sync deletes them. Removing a tag, or fixing a title on YouTube, brings a video back at the next sync.
 - `youtube_credits`: one row per person, role and video, with the name and Instagram handle as written in the description.
 
 **Credits** (`src/lib/credits.ts`): descriptions are the only source, so a wrong credit is fixed on YouTube and picked up by the next sync.
@@ -206,7 +206,7 @@ A second official version of a song (for example a 14-dancer re-film) counts as 
 - **Only dancers are shown:** the Character, Dancer and Backup roles (`DANCER_ROLES`). The pages skip every other role when they read the table, so counts, links and unmatched credits cover dancers only.
 - A credit belongs to whoever has its handle now, then to whoever had it before (`crew_handles`, section 6.5). With no handle, it goes by name, if exactly one person has that name. This is worked out on read, so a fix on `/members` applies at once.
 
-On 2026-12-17 this read 1,279 credits from 136 videos. 13 videos, mostly Shorts and vlogs, have none.
+On 2026-12-21 this read 928 credits from 92 covers, and every cover had some. The other 44 uploads were extras.
 
 **Daily sync** (`src/server/youtube/sync.ts`): Vercel Cron calls `GET /api/cron/sync-videos` at `0 22 * * *` UTC, set in `vercel.json`. On the Hobby plan it runs at some point in that hour, so 06:00 to 06:59 in Singapore. The route needs `Authorization: Bearer <CRON_SECRET>`, which Vercel sends, and refuses everyone when the variable is unset. It fetches from the YouTube Data API v3 (`src/server/youtube/api.ts`):
 
@@ -214,11 +214,11 @@ On 2026-12-17 this read 1,279 credits from 136 videos. 13 videos, mostly Shorts 
 2. `playlistItems.list` pages through the uploads playlist, 50 per page (1 unit per page).
 3. `videos.list` fetches snippet (with the description), duration and statistics in batches of 50 (1 unit per batch). Private and deleted uploads drop out here.
 
-About 7 units per sync at 136 videos, against the free 10,000 units a day. The result is then saved in one transaction: the channel and videos are upserted, and videos no longer on the channel are deleted, and the credits are replaced. A lock makes overlapping runs wait, so running it twice is safe. Cron runs only on the production deployment; on `development`, call the route by hand (README).
+About 7 units per sync at 136 videos, against the free 10,000 units a day. Extras are then dropped, and the rest is saved in one transaction: the channel and covers are upserted, stored videos that are no longer on the channel or no longer count as covers are deleted, and the credits are replaced. A lock makes overlapping runs wait, so running it twice is safe. Cron runs only on the production deployment; on `development`, call the route by hand (README).
 
 **Derived figures** (`src/lib/channel-stats.ts`) are measured from the request time, because the last sync can be a day old. Months and years are bucketed in `Asia/Singapore`.
 
-**Failure handling (NFR-4):** everything is fetched before the first write. If the env vars are missing, the handle matches no channel, the API fails or it returns no videos, the route answers 500 and the last good copy stays. Vercel doesn't retry; the next day's run catches up. API errors are logged with status and reason only. Before the first sync, or if the database read fails, the page shows a short message in place of the data.
+**Failure handling (NFR-4):** everything is fetched before the first write. If the env vars are missing, the handle matches no channel, the API fails or it returns no official covers, the route answers 500 and the last good copy stays. Vercel doesn't retry; the next day's run catches up. API errors are logged with status and reason only. Before the first sync, or if the database read fails, the page shows a short message in place of the data.
 
 **Not yet covered:** subscriber and view history. The Data API only returns current totals, so growth charts need the daily sync to also save a dated snapshot, or the YouTube Analytics API with the channel owner's OAuth consent.
 
@@ -312,7 +312,7 @@ Admins keep the crew list, invite people to the portal and decide who else is an
 - Two tabs with counts. **Members** (open by default) is the crew. **Past credits** is people who appeared on the channel but aren't in the crew; they can't use the portal or be invited until they're moved to Members.
 - Search by name or Instagram. Each row shows the photo or initial, name, handle and a state: Not invited, Invited, Invite expired, Assigned (an email reserved by the import) or Linked. Linked people come first, then Invited and Assigned, then everyone else, by name within each group. Both tabs and search results use this order.
 - Picking a row opens that person in a panel beside the list from 1024 px (the two share the width evenly, and 55 / 45 from 1280 px), or in a bottom sheet below that. It shows only what the state needs: the email field and Create invite link; the invite link with its end date and Copy link; New link once an invite has expired; or the Google email and the Member / Admin toggle. In Past credits it shows Move to members.
-- Below that, the panel lists the videos the person danced in (based on option B in `docs/ui/credits.html`, without its role filter): Covers, then Extras, newest first, each with their character or Backup. Old handles show under the current one, as "Also @handle".
+- Below that, the panel lists the videos the person danced in (based on option B in `docs/ui/credits.html`, without its role filter): official covers only, newest first, each with their character or Backup. Old handles show under the current one, as "Also @handle".
 - `/members?person=<id>` opens that person on the right tab. The dashboard's credits link to it.
 - **Unmatched credits**, closed by default at the top, lists dancer credits that match nobody. An admin picks who a handle belongs to. A credit with no handle has to be fixed in the description.
 - Everything else is in a three-dot menu (`src/components/ui/action-menu.tsx`) beside the name: Edit details, New link, Cancel invite (Remove email for an assigned one), Unlink account, Merge into another person and Move to past credits, each only when it applies. Cancelling, unlinking, and moving someone who is linked or invited, ask first.
