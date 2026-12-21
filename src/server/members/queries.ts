@@ -30,8 +30,6 @@ export type CreditedVideo = {
   thumbnail: string;
   publishedAt: string;
   durationSeconds: number;
-  // False for side cams, vlogs and other extras.
-  isCover: boolean;
 };
 
 // Dancer credits that match nobody on the list. With no handle, the name is all there is.
@@ -84,12 +82,13 @@ export async function listCrew(): Promise<MembersData> {
   const videosOf = new Map<number, CrewRow["videos"]>();
   const unmatched = new Map<string, UnmatchedCredit>();
   for (const { credit: c, video: v } of credits) {
+    // Hides a video at once when its tag is added to the extras, before the next sync deletes it.
+    if (!isOfficialCover(v.title)) continue;
     videos[v.id] ??= {
       title: v.title,
       thumbnail: v.thumbnail,
       publishedAt: v.publishedAt.toISOString(),
       durationSeconds: v.durationSeconds,
-      isCover: isOfficialCover(v.title),
     };
     const id = match(c);
     if (id === null) {

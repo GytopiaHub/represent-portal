@@ -15,10 +15,9 @@ export function PersonVideos({ person, videos }: { person: CrewRow; videos: Vide
   return (
     <section aria-label={`Videos with ${person.name}`} className="flex flex-col gap-3 border-t border-border pt-4">
       {person.videos.length === 0 && (
-        <p className="text-sm text-muted-foreground">Not listed as a dancer in any video yet.</p>
+        <p className="text-sm text-muted-foreground">Not listed as a dancer in any cover yet.</p>
       )}
-      <VideoRows title="Covers" list={person.videos.filter((v) => videos[v.id].isCover)} videos={videos} />
-      <VideoRows title="Extras" list={person.videos.filter((v) => !videos[v.id].isCover)} videos={videos} />
+      <VideoRows title="Covers" list={person.videos} videos={videos} />
     </section>
   );
 }
