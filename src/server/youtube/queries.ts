@@ -36,6 +36,7 @@ export async function getChannelData(): Promise<VideosResult> {
       db
         .select()
         .from(youtubeCredits)
+        // The sync stores dancers only, but rows from an older sync may not be replaced yet.
         .where(inArray(youtubeCredits.role, DANCER_ROLES))
         .orderBy(youtubeCredits.videoId, youtubeCredits.position),
       db.select({ id: crew.id, name: crew.name, instagram: crew.instagram }).from(crew),

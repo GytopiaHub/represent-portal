@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 3.19 · **Date:** 2026-12-22 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 3.20 · **Date:** 2026-12-22 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v3.20:** Only dancer credits are stored. Editors, videographers and other roles are no longer saved by the sync (section 6.1). `npm run crew:prune` removes people in Past credits who were never a dancer (section 6.5); it is run by hand, not by deploys.
 > - **v3.19:** Credits read a handle written without the @ after `ig:`, and keep a character line with no handle when the rest of the cast has handles (section 6.1). Three dancers missing from UNCHILD, TAKE MY HAND and GOOD SO BAD now show.
 > - **v3.18:** Only official covers are stored. The sync no longer saves side cams, vlogs and other extras, and deletes the ones already stored (section 6.1). The person panel on `/members` lists covers only (section 6.5).
 > - **v3.17:** `/members` is as wide as the other pages, and the list and the person panel share it 55 / 45 (section 6.5). Old handles show under the current one.
@@ -196,7 +197,7 @@ A second official version of a song (for example a 14-dancer re-film) counts as 
 
 - `youtube_channel`: one row with the channel's title, handle, subscribers, views and the time of the last sync.
 - `youtube_videos`: official covers only. Thumbnails are stored as URLs. The cover rule also runs on read, so a new extra tag hides its videos at once and the next sync deletes them. Removing a tag, or fixing a title on YouTube, brings a video back at the next sync.
-- `youtube_credits`: one row per person, role and video, with the name and Instagram handle as written in the description.
+- `youtube_credits`: one row per dancer, role and video, with the name and Instagram handle as written in the description.
 
 **Credits** (`src/lib/credits.ts`): descriptions are the only source, so a wrong credit is fixed on YouTube and picked up by the next sync.
 
@@ -205,10 +206,10 @@ A second official version of a song (for example a 14-dancer re-film) counts as 
 - `Role: Name (ig: @handle)` gives Videographer, Editor, Collats, Manager, Director, Choreographer or Lighting, including known misspellings. `Editor & Collats:` counts as both. Any other label with a handle is kept as written.
 - Dancers listed with no character are Backup when the video has characters, and Dancer when it has none.
 - Apart from that, a line with no handle counts only after a known role, as in `Managers: Name, Name`.
-- **Only dancers are shown:** the Character, Dancer and Backup roles (`DANCER_ROLES`). The pages skip every other role when they read the table, so counts, links and unmatched credits cover dancers only.
+- **Only dancers are stored:** the Character, Dancer and Backup roles (`DANCER_ROLES`). Lines for other roles are still recognised, so they are skipped instead of read as dancers. The pages also filter by role when they read the table, in case it holds rows from an older sync.
 - A credit belongs to whoever has its handle now, then to whoever had it before (`crew_handles`, section 6.5). With no handle, it goes by name, if exactly one person has that name. This is worked out on read, so a fix on `/members` applies at once.
 
-On 2026-12-22 this read 931 credits from 92 covers, and every cover had some. The other 44 uploads were extras.
+On 2026-12-22 this read 683 dancer credits from 92 covers, and every cover had some. The other 44 uploads were extras.
 
 **Daily sync** (`src/server/youtube/sync.ts`): Vercel Cron calls `GET /api/cron/sync-videos` at `0 22 * * *` UTC, set in `vercel.json`. On the Hobby plan it runs at some point in that hour, so 06:00 to 06:59 in Singapore. The route needs `Authorization: Bearer <CRON_SECRET>`, which Vercel sends, and refuses everyone when the variable is unset. It fetches from the YouTube Data API v3 (`src/server/youtube/api.ts`):
 
@@ -309,9 +310,11 @@ Admins keep the crew list, invite people to the portal and decide who else is an
 
 **Import:** `npm run crew:import -- <file>` loads the starting list from a JSON file kept outside the repo, because it holds real names, handles and emails (SEC-4). It prints the database and counts, refuses any database but `development` without `--production`, and runs in one transaction. A person's optional `email` links and approves an existing account, or is reserved until that account first signs in, with no link or expiry. Once the table has rows a second run changes nothing; `--merge` adds people whose handle (or name, if they have no handle) is missing. A handle in `crew_handles` isn't missing, so merged duplicates don't come back. Nobody's role changes.
 
+**Prune:** `npm run crew:prune` lists the people in Past credits with no dancer credit, matched as above, and `-- --apply` removes them in one transaction. It never touches Members, or anyone linked or invited, and has the same `--production` guard as the import. Run it after a sync. Remove the same people from the import file, or a later `--merge` adds them back.
+
 **Page:** `/members`, option E in `docs/ui/members-v2.html`. Admins and the superadmin only: `listCrew()` calls `requireAdmin()`, which sends signed-out visitors to `/` and everyone else to `/profile`. Admins reach it from a Members tab in the nav, before Profile, which only they see.
 
-- Two tabs with counts. **Members** (open by default) is the crew. **Past credits** is people who appeared on the channel but aren't in the crew; they can't use the portal or be invited until they're moved to Members.
+- Two tabs with counts. **Members** (open by default) is the crew. **Past credits** is people who danced on the channel but aren't in the crew; they can't use the portal or be invited until they're moved to Members.
 - Search by name or Instagram. Each row shows the photo or initial, name, handle and a state: Not invited, Invited, Invite expired, Assigned (an email reserved by the import) or Linked. Linked people come first, then Invited and Assigned, then everyone else, by name within each group. Both tabs and search results use this order.
 - Picking a row opens that person in a panel beside the list from 1024 px (the two share the width evenly, and 55 / 45 from 1280 px), or in a bottom sheet below that. It shows only what the state needs: the email field and Create invite link; the invite link with its end date and Copy link; New link once an invite has expired; or the Google email and the Member / Admin toggle. In Past credits it shows Move to members.
 - Below that, the panel lists the videos the person danced in (based on option B in `docs/ui/credits.html`, without its role filter): official covers only, newest first, each with their character or Backup. Old handles show under the current one, as "Also @handle".
