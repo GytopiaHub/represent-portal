@@ -47,6 +47,16 @@ const handlesIn = (text: string) =>
   // Instagram names can't end in a dot, so one there is punctuation.
   [...text.matchAll(HANDLE)].map((m) => (m[1] ?? m[2]).toLowerCase().replace(/\.+$/, "")).filter(Boolean);
 
+// "(ig: handle)" without the @, a slip seen in a few descriptions. Only inside
+// brackets and after the label, where nothing else would be written.
+const LABELLED_HANDLE = /^\s*(?:ig|insta|instagram)\s*:\s*@?([\w.]+)\s*$/i;
+const bracketHandles = (text: string) => {
+  const found = handlesIn(text);
+  const m = found.length === 0 ? LABELLED_HANDLE.exec(text) : null;
+  return m ? [m[1].toLowerCase().replace(/\.+$/, "")].filter(Boolean) : found;
+};
+const bracketedHandle = (line: string) => [...line.matchAll(/\(([^()]*)\)/g)].some((m) => bracketHandles(m[1]).length > 0);
+
 const cleanName = (text: string) =>
   text
     .replace(/\bas\s+#.*$/i, "")
@@ -61,7 +71,7 @@ function peopleIn(text: string): Person[] {
   let rest = text;
   // "Name (ig: @handle)", any number of times. Also "A & B (ig: @a & @b)".
   for (const m of text.matchAll(/([^()]*)\(([^()]*)\)?/g)) {
-    const handles = handlesIn(m[2]);
+    const handles = bracketHandles(m[2]);
     if (handles.length === 0) continue;
     const names = namesIn(m[1]);
     const offset = names.length - handles.length;
@@ -86,19 +96,22 @@ export function parseCredits(description: string): Credit[] {
   const credits: Credit[] = [];
   for (const raw of description.split(/\r?\n/)) {
     const line = raw.trim();
-    const hasHandle = handlesIn(line).length > 0;
+    const hasHandle = handlesIn(line).length > 0 || bracketedHandle(line);
 
     // "#CHARACTER - Name (...)". The dash needs a space on one side, so that
     // a name like J-HOPE stays whole.
     const before = /^[^\p{L}\p{N}#]*(#.+?)(?:\s*[-–—:]\s+|\s+[-–—:]\s*)(.*)$/u.exec(line);
     // "Name (...) as #CHARACTER"
     const after = /\)\s*as\s+#(\S+)/i.exec(line);
-    if (hasHandle && (before || after)) {
+    if (before || (hasHandle && after)) {
       const character = before
         ? before[1].replace(/\([^)]*\)/g, "").replace(/#/g, "").replace(/\s+/g, " ").trim()
         : after![1];
       const text = before ? before[2] : line.slice(0, after!.index + 1);
-      for (const p of peopleIn(text)) if (p.handle) credits.push({ ...p, role: "Character", character });
+      // A name without a handle is checked again once the whole cast is read.
+      for (const p of peopleIn(text)) {
+        if (p.handle || looksLikeName(p.name)) credits.push({ ...p, role: "Character", character });
+      }
       continue;
     }
 
@@ -120,15 +133,18 @@ export function parseCredits(description: string): Credit[] {
 
     // "Name (@handle), Name (@handle)", under the characters. The brackets
     // keep out sentences that mention an account.
-    if (hasHandle && /\([^()]*(@|instagram\.com)/i.test(line)) {
+    if (hasHandle && (/\([^()]*(@|instagram\.com)/i.test(line) || bracketedHandle(line))) {
       for (const p of peopleIn(line)) if (p.handle) credits.push({ ...p, role: "Dancer", character: null });
     }
   }
 
   // Listed without a character while others have one means a backup dancer.
-  const hasCharacters = credits.some((c) => c.role === "Character");
+  // A "#WORD - Words" line with no handle is a dancer only in a cast where
+  // others have handles. Otherwise it's more likely a hashtag in a sentence.
+  const hasCharacters = credits.some((c) => c.role === "Character" && c.handle);
   const seen = new Set<string>();
   return credits
+    .filter((c) => hasCharacters || c.role !== "Character" || c.handle)
     .map((c) => (hasCharacters && c.role === "Dancer" ? { ...c, role: "Backup" } : c))
     .filter((c) => {
       const key = [c.handle ?? c.name.toLowerCase(), c.role, c.character].join("|");
