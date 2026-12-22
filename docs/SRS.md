@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 3.20 · **Date:** 2026-12-22 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 3.21 · **Date:** 2026-12-23 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v3.21:** Members see the covers they danced in on `/profile`, with their character or Backup, and tiles for their covers all time and this year (section 6.4). The profile card is now a slim strip above them. UI option D chosen in `docs/ui/profile-v2.html`. The person panel on `/members` uses the same list.
 > - **v3.20:** Only dancer credits are stored. Editors, videographers and other roles are no longer saved by the sync (section 6.1). `npm run crew:prune` removes people in Past credits who were never a dancer (section 6.5); it is run by hand, not by deploys.
 > - **v3.19:** Credits read a handle written without the @ after `ig:`, and keep a character line with no handle when the rest of the cast has handles (section 6.1). Three dancers missing from UNCHILD, TAKE MY HAND and GOOD SO BAD now show.
 > - **v3.18:** Only official covers are stored. The sync no longer saves side cams, vlogs and other extras, and deletes the ones already stored (section 6.1). The person panel on `/members` lists covers only (section 6.5).
@@ -147,7 +148,7 @@ app/page.tsx                     Landing page, public (6.7)
 app/(portal)/layout.tsx          Portal nav, shared by the pages below
 app/(portal)/dashboard/page.tsx  Channel dashboard, approved members (6.1)
 app/(portal)/groups/page.tsx     Groups, approved members (6.3)
-app/(portal)/profile/page.tsx    Profile, any signed-in account (6.4)
+app/(portal)/profile/page.tsx    Profile and your covers, any signed-in account (6.4)
 app/(portal)/members/page.tsx    Member management, admins only (6.5)
 app/(portal)/calendar/page.tsx   Your busy and free time, approved members (6.6)
 app/invite/[token]/page.tsx      Accept an invite, public (6.8)
@@ -271,7 +272,7 @@ Every crew member signs in with Google, from the landing page (6.7). Every porta
 |---|---|---|
 | `superadmin` | The app owner. One account, set by `db:seed` | Everything an admin can. Doesn't show on `/members`, and no admin can change their role. |
 | `admin` | Crew leaders | Everything a member can, plus the crew list and invites (6.5). |
-| `member` | Everyone else on the crew | Sign in, see their profile, connect their own calendar and set their work hours (6.6). |
+| `member` | Everyone else on the crew | Sign in, see their profile and the covers they danced in, connect their own calendar and set their work hours (6.6). |
 
 **Joining:** by invite only. An admin enters a person's Google email on `/members` (6.5) and sends them the link it makes (6.8).
 
@@ -292,13 +293,15 @@ Every crew member signs in with Google, from the landing page (6.7). Every porta
 
 **Sign-in:** the Log in with Google button on the landing page (6.7). Google returns to `/dashboard`, which sends pending accounts on to `/profile`. A failed sign-in returns to `/?error=...`, or to the invite page when it started there (both the client's `errorCallbackURL` and the server's `onAPIError.errorURL`).
 
-**Page:** `/profile`, a centred card (option A in `docs/ui/login.html`). Signed-out visitors are sent to `/`.
+**Page:** `/profile`, option D in `docs/ui/profile-v2.html` with two tiles. Signed-out visitors are sent to `/`.
 
-- Signed in: the Google photo (or the name's initial), name, email, role and a Sign out button. Signing out goes to the landing page.
-- Pending: the same card with "No access" in place of the role and a line saying to ask a crew admin for an invite.
+- A slim profile strip: the Google photo (or the name's initial), name, email, role and a Sign out button. Signing out goes to the landing page.
+- Pending: the same strip with "No access" in place of the role and a line saying to ask a crew admin for an invite. Nothing else shows.
+- **Your covers**, for approved accounts linked to a crew row (6.5): two tiles, covers all time and covers this year (calendar year in `Asia/Singapore`), then the official covers they danced in, newest first, each with their character or Backup and a link to YouTube. Shows 12, with Show more. The rows are the same as the person panel on `/members` (`src/components/common/credited-video-list.tsx`). With no covers yet it says so. Accounts with no crew row, such as the superadmin, see only the strip.
+- `getMyCovers()` (`src/server/youtube/queries.ts`) finds the viewer's crew row by `user_id` and matches dancer credits the same way as the dashboard and `/members` (6.1). It calls `requireSignedIn()`, not `requireUser()`, because pending accounts are already on `/profile`, and returns nothing for them. Only the viewer's own covers and credits are sent to the browser, never other dancers' names or handles.
 - `/login` is a permanent redirect to `/` in `next.config.ts`, so old links still work.
 
-The page reads the session at request time, so their content streams in behind `<Suspense>` with a skeleton (Cache Components).
+The page reads the session at request time, so its content streams in behind `<Suspense>` with a skeleton (Cache Components). The covers stream in after the strip, with their own skeleton.
 
 ### 6.5 Member management
 
