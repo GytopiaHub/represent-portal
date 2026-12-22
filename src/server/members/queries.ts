@@ -69,6 +69,7 @@ export async function listCrew(): Promise<MembersData> {
       .select({ credit: youtubeCredits, video: youtubeVideos })
       .from(youtubeCredits)
       .innerJoin(youtubeVideos, eq(youtubeVideos.id, youtubeCredits.videoId))
+      // The sync stores dancers only, but rows from an older sync may not be replaced yet.
       .where(inArray(youtubeCredits.role, DANCER_ROLES))
       .orderBy(desc(youtubeVideos.publishedAt), asc(youtubeVideos.id), asc(youtubeCredits.position)),
     db.select().from(crewHandles).orderBy(asc(crewHandles.handle)),

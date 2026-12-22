@@ -45,6 +45,8 @@ npm run crew:import -- <path to crew.json>
 
 It prints the database and the counts first, and needs `--production` for anything but the development branch. Once the list has people in it, a second run changes nothing. `--merge` adds only the people who are missing, and skips handles kept as someone's old one. For production, run it once the deploy is live, with `DATABASE_URL` set to the production branch for that one command. After that, admins manage the list on `/members`.
 
+`npm run crew:prune` lists the people in Past credits who were never a dancer, and `npm run crew:prune -- --apply` removes them. Run it after a sync, with the same `--production` guard. Take them out of the import file too, or `--merge` brings them back.
+
 To add someone to the portal, open them on `/members`, enter their Google email and send them the link. The portal doesn't send email.
 
 ## Project structure
@@ -57,7 +59,7 @@ src/
   server/              the only code that touches the database or secret-keyed APIs (SEC-1)
   db/                  Drizzle client, schema/ (one file per domain) and seed/ (reference data)
   lib/                 framework-free helpers usable anywhere
-scripts/               db:reset, db:seed, crew:import, the Vercel build
+scripts/               db:reset, db:seed, crew:import, crew:prune, the Vercel build
 drizzle/               generated SQL migrations; commit them, never edit one that has been merged
 docs/                  SRS.md (requirements); ui/<page>.html: UI options per page
 ```
@@ -82,4 +84,4 @@ Imports only point down: `app → features → components, lib` and `app, featur
 
 The live code keeps running on the new schema until the build finishes, so add first and remove later. See SRS NFR-7. Don't use `drizzle-kit push`: it changes the database without leaving a migration.
 
-Scripts: `db:generate` (write a migration from schema changes), `db:migrate` (apply migrations), `db:reset` (drop everything, then run the migrations; development only), `db:seed` (load groups and the superadmin, safe to re-run), `crew:import` (load the crew list from a private file), `db:studio`.
+Scripts: `db:generate` (write a migration from schema changes), `db:migrate` (apply migrations), `db:reset` (drop everything, then run the migrations; development only), `db:seed` (load groups and the superadmin, safe to re-run), `crew:import` (load the crew list from a private file), `crew:prune` (remove Past credits people who never danced; dry run without `--apply`), `db:studio`.

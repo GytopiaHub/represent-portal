@@ -1,27 +1,29 @@
 // Reads credits out of a YouTube description, and matches them to the crew
 // list (SRS 6.1). The usual line is "#CHARACTER - Name (ig: @handle)" for a
-// dancer and "Editor: Name (ig: @handle)" for everyone else.
+// dancer and "Editor: Name (ig: @handle)" for everyone else. Only dancers are
+// kept.
 
 export type Credit = {
   // As written in the description.
   name: string;
   // Lowercase, without the @. Null when the line gives none.
   handle: string | null;
-  // One of DANCER_ROLES or KNOWN_ROLES, or the label as written when it's something else.
+  // One of DANCER_ROLES.
   role: string;
   // Only for the Character role.
   character: string | null;
 };
 
 // The roles that count as being in a video, in the order they're listed. The
-// others are stored but never shown (SRS 6.1).
+// others are read only to keep their lines from passing for dancers.
 export const DANCER_ROLES = ["Character", "Dancer", "Backup"];
 
 export const compareRoles = (a: string, b: string) => DANCER_ROLES.indexOf(a) - DANCER_ROLES.indexOf(b);
 
 export const creditLabel = (c: { role: string; character: string | null }) => c.character ?? c.role;
 
-// Spellings seen in the descriptions, typos included.
+// Spellings seen in the descriptions, typos included. The non-dancer roles stay
+// so their lines are recognised and skipped.
 const KNOWN_ROLES: [RegExp, string][] = [
   [/^(manager|manger)s?(-?nims?)?$/, "Manager"],
   [/^videographers?$/, "Videographer"],
@@ -146,6 +148,7 @@ export function parseCredits(description: string): Credit[] {
   return credits
     .filter((c) => hasCharacters || c.role !== "Character" || c.handle)
     .map((c) => (hasCharacters && c.role === "Dancer" ? { ...c, role: "Backup" } : c))
+    .filter((c) => DANCER_ROLES.includes(c.role))
     .filter((c) => {
       const key = [c.handle ?? c.name.toLowerCase(), c.role, c.character].join("|");
       return seen.has(key) ? false : seen.add(key);
