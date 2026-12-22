@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 3.18 · **Date:** 2026-12-21 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 3.19 · **Date:** 2026-12-22 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v3.19:** Credits read a handle written without the @ after `ig:`, and keep a character line with no handle when the rest of the cast has handles (section 6.1). Three dancers missing from UNCHILD, TAKE MY HAND and GOOD SO BAD now show.
 > - **v3.18:** Only official covers are stored. The sync no longer saves side cams, vlogs and other extras, and deletes the ones already stored (section 6.1). The person panel on `/members` lists covers only (section 6.5).
 > - **v3.17:** `/members` is as wide as the other pages, and the list and the person panel share it 55 / 45 (section 6.5). Old handles show under the current one.
 > - **v3.16:** Only dancers count as being in a video. Other roles are still stored but no longer shown on dashboard covers or `/members` (sections 6.1, 6.5), and the role filter on a person's videos is gone.
@@ -199,14 +200,15 @@ A second official version of a song (for example a 14-dancer re-film) counts as 
 
 **Credits** (`src/lib/credits.ts`): descriptions are the only source, so a wrong credit is fixed on YouTube and picked up by the next sync.
 
-- `#CHARACTER - Name (ig: @handle)` is the Character role. `Name (@handle) as #CHARACTER` works too.
+- `#CHARACTER - Name (ig: @handle)` is the Character role. `Name (@handle) as #CHARACTER` works too. Inside brackets, a handle after `ig:`, `insta:` or `instagram:` counts without the @.
+- `#CHARACTER - Name` with no handle counts when the name looks like a name and the video has other characters with handles. It then matches by name.
 - `Role: Name (ig: @handle)` gives Videographer, Editor, Collats, Manager, Director, Choreographer or Lighting, including known misspellings. `Editor & Collats:` counts as both. Any other label with a handle is kept as written.
 - Dancers listed with no character are Backup when the video has characters, and Dancer when it has none.
-- A line with no handle counts only after a known role, as in `Managers: Name, Name`.
+- Apart from that, a line with no handle counts only after a known role, as in `Managers: Name, Name`.
 - **Only dancers are shown:** the Character, Dancer and Backup roles (`DANCER_ROLES`). The pages skip every other role when they read the table, so counts, links and unmatched credits cover dancers only.
 - A credit belongs to whoever has its handle now, then to whoever had it before (`crew_handles`, section 6.5). With no handle, it goes by name, if exactly one person has that name. This is worked out on read, so a fix on `/members` applies at once.
 
-On 2026-12-21 this read 928 credits from 92 covers, and every cover had some. The other 44 uploads were extras.
+On 2026-12-22 this read 931 credits from 92 covers, and every cover had some. The other 44 uploads were extras.
 
 **Daily sync** (`src/server/youtube/sync.ts`): Vercel Cron calls `GET /api/cron/sync-videos` at `0 22 * * *` UTC, set in `vercel.json`. On the Hobby plan it runs at some point in that hour, so 06:00 to 06:59 in Singapore. The route needs `Authorization: Bearer <CRON_SECRET>`, which Vercel sends, and refuses everyone when the variable is unset. It fetches from the YouTube Data API v3 (`src/server/youtube/api.ts`):
 
