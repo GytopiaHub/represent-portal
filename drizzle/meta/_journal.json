@@ -50,6 +50,13 @@
       "when": 1798039251424,
       "tag": "0006_add_covered_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798040438552,
+      "tag": "0007_remove_enhypen",
+      "breakpoints": true
     }
   ]
 }
