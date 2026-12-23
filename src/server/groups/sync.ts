@@ -62,15 +62,15 @@ export async function readWiki(titles: string[]): Promise<WikiData> {
   return data;
 }
 
-// Saves joiners, leavers and new groups. Stored names and order are typed by
-// hand, so they're never changed. Returns each title's group id. Runs inside
+// Saves joiners, leavers and new groups. Stored names, order and types are typed
+// by hand, so they're never changed. Returns each title's group id. Runs inside
 // the video sync's transaction, under its lock.
 export async function saveGroups(tx: Tx, wiki: WikiData): Promise<Map<string, number | null>> {
   const ids = new Map<string, number>();
   for (const g of wiki.added) {
     const [row] = await tx
       .insert(groups)
-      .values({ slug: groupSlug(g.name), name: g.name, wikiTitle: g.page })
+      .values({ slug: groupSlug(g.name), name: g.name, type: g.type, wikiTitle: g.page })
       .onConflictDoNothing()
       .returning({ id: groups.id });
     if (row) {
@@ -88,12 +88,15 @@ export async function saveGroups(tx: Tx, wiki: WikiData): Promise<Map<string, nu
   const groupIds = [...wiki.pages.keys()];
   if (groupIds.length > 0) {
     const members = await tx.select().from(groupMembers).where(inArray(groupMembers.groupId, groupIds));
-    const taken = new Set((await tx.select({ t: groups.wikiTitle }).from(groups)).map((g) => g.t));
+    const rows = await tx.select({ id: groups.id, type: groups.type, wikiTitle: groups.wikiTitle }).from(groups);
+    const taken = new Set(rows.map((g) => g.wikiTitle));
+    const untyped = new Set(rows.filter((g) => !g.type).map((g) => g.id));
     for (const [id, page] of wiki.pages) {
       if (!taken.has(page.page)) {
         await tx.update(groups).set({ wikiTitle: page.page }).where(eq(groups.id, id));
         taken.add(page.page);
       }
+      if (page.type && untyped.has(id)) await tx.update(groups).set({ type: page.type }).where(eq(groups.id, id));
       const ours = members.filter((m) => m.groupId === id);
       const { pairs, joined } = compareMembers(ours, page.members);
       for (const m of ours) {

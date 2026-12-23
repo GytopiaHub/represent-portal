@@ -1,5 +1,14 @@
 // Matches cover titles to groups, and the wiki's member lists to ours (SRS 6.2).
 
+export const GROUP_TYPES = ["boy", "girl", "coed", "genderless"] as const;
+export type GroupType = (typeof GROUP_TYPES)[number];
+export const GROUP_TYPE_LABELS: Record<GroupType, string> = {
+  boy: "Boy group",
+  girl: "Girl group",
+  coed: "Co-ed group",
+  genderless: "Genderless group",
+};
+
 // Acts that go by something other than their group's name. The K-pop Wiki can't
 // say which group a show, soloist or unit should count as, so add new ones here.
 const OTHER_NAMES: Record<string, string> = {

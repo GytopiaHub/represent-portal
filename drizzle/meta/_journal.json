@@ -64,6 +64,20 @@
       "when": 1798040984787,
       "tag": "0008_format_member_names",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798042539378,
+      "tag": "0009_add_group_type",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798042540014,
+      "tag": "0010_set_group_types",
+      "breakpoints": true
     }
   ]
 }
