@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { formatDate, formatDuration } from "@/lib/channel-stats";
+import { formatCompact, formatDate, formatDuration } from "@/lib/channel-stats";
 
 const PAGE = 12;
 
@@ -13,13 +13,16 @@ export type CreditedVideoItem = {
   thumbnail: string;
   publishedAt: string;
   durationSeconds: number;
+  // Shown after the date when given.
+  views?: number;
   credits: { role: string; character: string | null }[];
 };
 
-// One person's covers with their character or role on each, on /members and
-// /profile (option B in docs/ui/credits.html). Shows 12, then more on request.
-export function CreditedVideoList({ items }: { items: CreditedVideoItem[] }) {
-  const [limit, setLimit] = useState(PAGE);
+// One person's covers with their character or role on each, on /members
+// (option B in docs/ui/credits.html) and the dashboard's My covers tab. Shows
+// 12, then more on request, unless paged is false.
+export function CreditedVideoList({ items, paged = true }: { items: CreditedVideoItem[]; paged?: boolean }) {
+  const [limit, setLimit] = useState(paged ? PAGE : Infinity);
   return (
     <div>
       <ul>
@@ -39,7 +42,10 @@ export function CreditedVideoList({ items }: { items: CreditedVideoItem[] }) {
               </div>
               <div className="min-w-0 flex-1">
                 <p className="line-clamp-2 text-sm font-bold group-hover:underline">{video.title}</p>
-                <p className="text-xs text-muted-foreground">{formatDate(video.publishedAt)}</p>
+                <p className="text-xs text-muted-foreground">
+                  {formatDate(video.publishedAt)}
+                  {video.views !== undefined && ` · ${formatCompact(video.views)} views`}
+                </p>
                 <div className="mt-1 flex flex-wrap gap-1">
                   {video.credits.map((c) => (
                     <Badge key={`${c.role}-${c.character}`} className="bg-accent font-extrabold text-accent-foreground">
