@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 3.22 · **Date:** 2026-12-23 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 3.23 · **Date:** 2026-12-23 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v3.23:** Every cover is linked to a group. The video sync matches each title to a group, adds groups it hasn't seen from the K-pop Wiki, and adds or hides members as line-ups change, without touching the names and order typed by hand (sections 6.1, 6.2). Ten groups added. Migrations replace the groups seed file, and `db:seed` only creates the superadmin. In production, press Sync now once after this deploys.
 > - **v3.22:** Your covers moved from `/profile` to a My covers tab on the dashboard (section 6.1), beside a RepresENT tab with the channel as before. It has the same two tiles, with the covers grouped by year. `/profile` is the plain card again (section 6.4). UI option C chosen in `docs/ui/home-v3.html`.
 > - **v3.21:** Members see the covers they danced in on `/profile`, with their character or Backup, and tiles for their covers all time and this year (section 6.4). The profile card is now a slim strip above them. UI option D chosen in `docs/ui/profile-v2.html`. The person panel on `/members` uses the same list.
 > - **v3.20:** Only dancer credits are stored. Editors, videographers and other roles are no longer saved by the sync (section 6.1). `npm run crew:prune` removes people in Past credits who were never a dancer (section 6.5); it is run by hand, not by deploys.
@@ -128,7 +129,7 @@ A crew portal where members run song covers (crews, recruiting, scheduling), bro
   - **Add first, remove later:** the old code runs on the new schema until the build finishes. Drop or rename a column only in a later release, once no live code uses it.
   - **Undoing:** rolling back a Vercel deployment doesn't undo a migration. Fix it with a new migration.
   - **Baseline:** `0000_baseline.sql` describes the tables that existed before migrations. It was recorded as applied on production by hand, not run there.
-  - **Refreshing `development`:** run `npm run db:reset`, then `npm run db:seed`. Resetting the branch from its parent in Neon would copy members' personal data into it.
+  - **Refreshing `development`:** run `npm run db:reset`, then `npm run db:seed`, then sync the videos. Resetting the branch from its parent in Neon would copy members' personal data into it.
 
 ---
 
@@ -205,7 +206,7 @@ A second official version of a song (for example a 14-dancer re-film) counts as 
 **Data source:** the dashboard reads two tables in Postgres (`src/db/schema/youtube.ts`) and never calls YouTube itself.
 
 - `youtube_channel`: one row with the channel's title, handle, subscribers, views and the time of the last sync.
-- `youtube_videos`: official covers only. Thumbnails are stored as URLs. The cover rule also runs on read, so a new extra tag hides its videos at once and the next sync deletes them. Removing a tag, or fixing a title on YouTube, brings a video back at the next sync.
+- `youtube_videos`: official covers only, each with the `group_id` it was matched to (6.2), or null. Thumbnails are stored as URLs. The cover rule also runs on read, so a new extra tag hides its videos at once and the next sync deletes them. Removing a tag, or fixing a title on YouTube, brings a video back at the next sync.
 - `youtube_credits`: one row per dancer, role and video, with the name and Instagram handle as written in the description.
 
 **Credits** (`src/lib/credits.ts`): descriptions are the only source, so a wrong credit is fixed on YouTube and picked up by the next sync.
@@ -230,24 +231,38 @@ About 7 units per sync at 136 videos, against the free 10,000 units a day. Extra
 
 **Derived figures** (`src/lib/channel-stats.ts`) are measured from the request time, because the last sync can be a day old. Months and years are bucketed in `Asia/Singapore`.
 
+The sync also links covers to groups and refreshes line-ups (6.2), and expires the cached groups. After Sync now, the dashboard names any cover with no group, and says so if the wiki couldn't be reached. The cron job logs the same, plus any groups added.
+
 **Failure handling (NFR-4):** everything is fetched before the first write. If the env vars are missing, the handle matches no channel, the API fails or it returns no official covers, the route answers 500 and the last good copy stays. Vercel doesn't retry; the next day's run catches up. API errors are logged with status and reason only. Before the first sync, or if the database read fails, the page shows a short message in place of the data.
 
 **Not yet covered:** subscriber and view history. The Data API only returns current totals, so growth charts need the daily sync to also save a dated snapshot, or the YouTube Analytics API with the channel owner's OAuth consent.
 
 ### 6.2 Groups (reference data)
 
-The K-pop groups the crew covers, with their members. When a cover starts (a later feature), picking a group pre-fills the member allocation list with one slot per member, in line order. The groups page (6.3) lists them.
+Every K-pop group the crew has covered, with its current members. When a cover starts (a later feature), picking a group pre-fills the member allocation list with one slot per member, in line order. The groups page (6.3) lists them.
 
 **Tables** (`src/db/schema/groups.ts`):
 
-- `groups`: `id`, `slug` (unique), `name`.
-- `group_members`: `id`, `group_id` (cascade on delete), `name` (stage name), `position` (line order, from 1). Unique on (`group_id`, `name`) and (`group_id`, `position`).
+- `groups`: `id`, `slug` (unique), `name`, `wiki_title` (the group's page on the K-pop Wiki, unique, filled in by the sync).
+- `group_members`: `id`, `group_id` (cascade on delete), `name` (stage name), `position` (line order, from 1), `wiki_title`, `active` (false once they leave). Unique on (`group_id`, `name`) and (`group_id`, `position`).
+- `youtube_videos.group_id`: the cover's group. Set to null if the group is deleted.
 
-A **slug** is a short, fixed ID made from the name, using lowercase letters, numbers and hyphens only, so it's safe in a URL: `LE SSERAFIM` is `le-sserafim`, `&TEAM` is `and-team`. The seed finds rows by slug, so a group's display name can be corrected without creating a duplicate.
+A **slug** is a short, fixed ID made from the name, using lowercase letters, numbers and hyphens only, so it's safe in a URL: `LE SSERAFIM` is `le-sserafim`, `&TEAM` is `and-team`. It doesn't change when a display name is corrected.
 
-**Scope:** groups only. Soloists are left out (a one-person list needs no pre-fill), and so are units and survival-show teams, until the crew covers one again. The starting list is the groups with 2 or more songs covered (counted from official covers, section 6.1, with re-versions counted once), plus groups the crew expects to cover again.
+**Names and order are typed by hand** and the table is the master copy. `0006_add_covered_groups.sql` holds the starting list of 32 groups. There is no edit screen yet, so a correction is a migration.
 
-**Seed:** `src/db/seed/groups.ts` holds the starting list, and `npm run db:seed` loads it. In one transaction it upserts each group by slug and replaces that group's members. Groups not in the file are left alone, so the script is safe to re-run. To add a group, add an entry with its members in line order and run `npm run db:seed`. Once members can edit groups in the app, the seed must become insert-only so it doesn't overwrite their edits.
+**Scope:** groups only. A cover by a soloist, a unit or an alter ego counts as the full group (DAYOUNG is WJSN), and a survival show counts as the group it formed (GP999 is Kep1er). Disbanded groups keep their last line-up. Members on hiatus or in military service are still members.
+
+**Matching a cover** (`src/lib/groups.ts`): titles look like `[ONE TAKE] ARTIST - SONG | [RepresENT] DANCE COVER`. The sync looks in the artist part for a stored group's name, or a name in `OTHER_NAMES` (shows, soloists, units and short forms like ZB1), as whole words and ignoring case. The first one wins. If there is none, it searches the wiki for the artist, and as a last resort looks for a group in the song part (`GIRLS WILL BE GIRLS - ITZY`). A cover that matches nothing is stored with no group and reported. A new group needs no code change; a new soloist, unit or show needs a line in `OTHER_NAMES`.
+
+**Line-ups** (`src/server/groups/sync.ts`): every video sync (6.1) reads each group's infobox from the [K-pop Wiki API](https://kpop.fandom.com/api.php) in `src/server/groups/wiki.ts`, and pairs its members with ours by wiki page, then by name (`Kim Jiwoong` is the wiki's `Jiwoong`).
+
+- In both: nothing changes.
+- Only in ours: hidden (`active` false). They keep their name and place, and come back if the wiki lists them again.
+- Only on the wiki: added at the end, with the wiki's spelling.
+- A group that isn't stored: added with the wiki's names and order. The page must be a group's, with 2 or more members, and use the name in the title.
+
+Syncs never rename, reorder or delete groups or members. If the wiki can't be read, the videos still sync and all groups and links stay as they were. If one page lists no members, that group is left alone. On 2026-12-23 all 92 covers matched, across 31 groups.
 
 ### 6.3 Groups page
 
@@ -263,10 +278,10 @@ A casual page for browsing every group in the database (6.2) and getting an over
 
 **Data source:** `getGroups()` in `src/server/groups/queries.ts` merges two cached lookups:
 
-- `loadGroups()`: one Drizzle relational query for groups with members ordered by `position`.
-- `getGroupImages()` in `src/server/groups/images.ts`: photos from the [K-pop Wiki API](https://kpop.fandom.com/api.php) (MediaWiki `prop=pageimages`), whose editors keep each page's lead image on the newest concept photo. It reads each group's page, following redirects (`TOMORROW X TOGETHER` is `TXT` there), and matches each member to a link on that page by stage name, ignoring case, accents and punctuation. A title tagged with the group (`Jay (ENHYPEN)`) wins; otherwise only a single match counts. Wrong or missing matches go in `TITLE_OVERRIDES`. It then fetches resized thumbnails (960 px for groups, 480 px for members), 50 titles per request. Group photos keep their width and height so the page can tell portrait from landscape. Images load straight from Fandom with `unoptimized`, so they skip the Next image optimizer and need no `remotePatterns` entry.
+- `loadGroups()`: one Drizzle relational query for groups with their active members ordered by `position`.
+- `getGroupImages()` in `src/server/groups/images.ts`: photos from the [K-pop Wiki API](https://kpop.fandom.com/api.php) (MediaWiki `prop=pageimages`), whose editors keep each page's lead image on the newest concept photo. It uses the page titles the sync stored for each group and member (6.2), so before the first sync members show initials. It fetches resized thumbnails (960 px for groups, 480 px for members), 50 titles per request. Group photos keep their width and height so the page can tell portrait from landscape. Images load straight from Fandom with `unoptimized`, so they skip the Next image optimizer and need no `remotePatterns` entry.
 
-**Caching:** each lookup has its own `"use cache"` scope, because an outer `cacheLife` overrides inner ones. Groups use `cacheTag("groups")` and `cacheLife("hours")`; photos use `cacheTag("group-images")` and `cacheLife("days")`. Errors in either use `cacheLife("minutes")`. The page streams after the session check, reading from these caches, so a `db:seed` run shows up within an hour and a new comeback photo within a day. A future action that edits groups should call `revalidateTag("groups")`.
+**Caching:** each lookup has its own `"use cache"` scope, because an outer `cacheLife` overrides inner ones. Groups use `cacheTag("groups")` and `cacheLife("hours")`; photos use `cacheTag("group-images")` and `cacheLife("days")`. Errors in either use `cacheLife("minutes")`. The page streams after the session check, reading from these caches, and every video sync expires the groups, so line-up changes show at once and a new comeback photo within a day. A future action that edits groups should call `updateTag("groups")`.
 
 **Failure handling (NFR-4):** if the groups query fails, the page renders a short message in place of the groups instead of an error page, and the error is logged with its message only. If the photo lookup fails, the page still renders with initials everywhere and logs one line. An empty table shows "No groups have been added yet."
 
@@ -313,7 +328,7 @@ The page reads the session at request time, so their content streams in behind `
 
 Admins keep the crew list, invite people to the portal and decide who else is an admin.
 
-**Seed:** `npm run db:seed` reads `SUPERADMIN_EMAIL` and, in the same transaction as the groups, creates that user with role `superadmin`, status `approved`, email verified and the placeholder name "Admin". If the email already exists it is made the approved superadmin. Any other superadmin becomes a normal admin, so changing the email leaves no hidden account with full access. Other users are left alone, so the seed stays safe to re-run. It fails with a clear message if the variable is unset. On that person's first Google sign-in Better Auth finds the row by email and links the Google account to it (Google emails are verified and the row is marked verified). After `db:reset` and `db:seed` the superadmin is the only user. Deploys don't run the seed: on production, run it by hand once the code that knows the role is live.
+**Seed:** `npm run db:seed` reads `SUPERADMIN_EMAIL` and creates that user with role `superadmin`, status `approved`, email verified and the placeholder name "Admin". If the email already exists it is made the approved superadmin. Any other superadmin becomes a normal admin, so changing the email leaves no hidden account with full access. Other users are left alone, so the seed stays safe to re-run. It fails with a clear message if the variable is unset. On that person's first Google sign-in Better Auth finds the row by email and links the Google account to it (Google emails are verified and the row is marked verified). After `db:reset` and `db:seed` the superadmin is the only user. Deploys don't run the seed: on production, run it by hand once the code that knows the role is live.
 
 **Data:** `crew` (`src/db/schema/crew.ts`), one row per Instagram name credited on the channel, so someone who changed handles can have several. Columns: `name`, `instagram` (lowercase, no @, unique, null if they have none), `list` (`members` or `past`), `user_id` (the linked account, unique) and the invite: `invite_email` (unique), `invite_token` and `invite_expires_at`. One account links to one person. Deleting an account leaves its crew row, unlinked. `crew_handles` holds old and misspelled handles that also count as someone's, one person per handle. Someone's current handle always wins over a row there.
 

@@ -1,13 +1,16 @@
 import { relations } from "drizzle-orm";
-import { integer, pgTable, serial, text, unique } from "drizzle-orm/pg-core";
+import { boolean, integer, pgTable, serial, text, unique } from "drizzle-orm/pg-core";
 
-// K-pop groups the crew covers, used to pre-fill the member allocation list
-// when a cover starts. Public artist reference data only (SRS SEC-4).
+// K-pop groups the crew has covered (SRS 6.2). Names and order here are typed by
+// hand and are the master copy: the video sync adds groups and members and hides
+// leavers, but never renames or reorders. Public artist data only (SRS SEC-4).
 export const groups = pgTable("groups", {
   id: serial("id").primaryKey(),
-  // Stable key for the seed and for URLs, so the display name can change.
+  // Stable key for URLs, so the display name can change.
   slug: text("slug").notNull().unique(),
   name: text("name").notNull(),
+  // The group's page on the K-pop Wiki, filled in by the sync.
+  wikiTitle: text("wiki_title").unique(),
 });
 
 export const groupMembers = pgTable(
@@ -20,6 +23,11 @@ export const groupMembers = pgTable(
     name: text("name").notNull(),
     // Official line order, which is the order the allocation list pre-fills in.
     position: integer("position").notNull(),
+    // Their page on the K-pop Wiki, filled in by the sync. Finds their photo.
+    wikiTitle: text("wiki_title"),
+    // False once they leave. Kept so they get their name and place back if they
+    // return, or if the wiki was wrong.
+    active: boolean("active").notNull().default(true),
   },
   (t) => [unique().on(t.groupId, t.name), unique().on(t.groupId, t.position)],
 );

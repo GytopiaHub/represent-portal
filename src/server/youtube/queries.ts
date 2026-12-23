@@ -37,7 +37,7 @@ export async function getChannelData(): Promise<VideosResult> {
   try {
     const [row, videos, credits, people, oldHandles, me] = await Promise.all([
       db.query.youtubeChannel.findFirst(),
-      db.query.youtubeVideos.findMany({ orderBy: (v, { desc }) => [desc(v.publishedAt)] }),
+      db.query.youtubeVideos.findMany({ columns: { groupId: false }, orderBy: (v, { desc }) => [desc(v.publishedAt)] }),
       db
         .select()
         .from(youtubeCredits)

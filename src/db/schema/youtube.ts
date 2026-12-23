@@ -1,4 +1,5 @@
 import { bigint, index, integer, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
+import { groups } from "./groups";
 
 // Copy of the crew's YouTube channel, rewritten once a day by
 // src/server/youtube/sync.ts (SRS 6.1). Nothing else writes here.
@@ -17,18 +18,25 @@ export const youtubeChannel = pgTable("youtube_channel", {
 
 // Official covers only (src/lib/covers.ts). The rule also runs on read, so a
 // new extra tag hides its videos before the next sync deletes them.
-export const youtubeVideos = pgTable("youtube_videos", {
-  // YouTube's video ID.
-  id: text("id").primaryKey(),
-  title: text("title").notNull(),
-  // URL only, never the image.
-  thumbnail: text("thumbnail").notNull(),
-  publishedAt: timestamp("published_at").notNull(),
-  durationSeconds: integer("duration_seconds").notNull(),
-  views: bigint("views", { mode: "number" }).notNull(),
-  likes: integer("likes").notNull(),
-  comments: integer("comments").notNull(),
-});
+export const youtubeVideos = pgTable(
+  "youtube_videos",
+  {
+    // YouTube's video ID.
+    id: text("id").primaryKey(),
+    title: text("title").notNull(),
+    // URL only, never the image.
+    thumbnail: text("thumbnail").notNull(),
+    publishedAt: timestamp("published_at").notNull(),
+    durationSeconds: integer("duration_seconds").notNull(),
+    views: bigint("views", { mode: "number" }).notNull(),
+    likes: integer("likes").notNull(),
+    comments: integer("comments").notNull(),
+    // Worked out from the title by the sync (src/lib/groups.ts). Null when no
+    // group was found.
+    groupId: integer("group_id").references(() => groups.id, { onDelete: "set null" }),
+  },
+  (t) => [index("youtube_videos_group_id_idx").on(t.groupId)],
+);
 
 // Who did what in each video, read from its description. Links to the crew are
 // worked out on read (src/lib/credits.ts), so fixing a handle on /members

@@ -36,6 +36,20 @@
       "when": 1797521804311,
       "tag": "0004_add_video_credits",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798039250772,
+      "tag": "0005_link_videos_to_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798039251424,
+      "tag": "0006_add_covered_groups",
+      "breakpoints": true
     }
   ]
 }
