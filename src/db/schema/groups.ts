@@ -1,5 +1,8 @@
 import { relations } from "drizzle-orm";
-import { boolean, integer, pgTable, serial, text, unique } from "drizzle-orm/pg-core";
+import { boolean, integer, pgEnum, pgTable, serial, text, unique } from "drizzle-orm/pg-core";
+import { GROUP_TYPES } from "../../lib/groups";
+
+export const groupType = pgEnum("group_type", GROUP_TYPES);
 
 // K-pop groups the crew has covered (SRS 6.2). Names and order here are typed by
 // hand and are the master copy: the video sync adds groups and members and hides
@@ -9,6 +12,9 @@ export const groups = pgTable("groups", {
   // Stable key for URLs, so the display name can change.
   slug: text("slug").notNull().unique(),
   name: text("name").notNull(),
+  // Typed by hand like the name. The sync only fills it in when it's empty, and
+  // leaves it empty when the wiki doesn't say.
+  type: groupType("type"),
   // The group's page on the K-pop Wiki, filled in by the sync.
   wikiTitle: text("wiki_title").unique(),
 });

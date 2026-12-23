@@ -1,6 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { db } from "@/db";
+import type { GroupType } from "@/lib/groups";
 import { requireUser } from "@/server/auth/session";
 import { getGroupImages, type Photo } from "./images";
 
@@ -10,6 +11,7 @@ export type Member = { name: string; image: string | null };
 export type Group = {
   slug: string;
   name: string;
+  type: GroupType | null;
   // Latest comeback photo, or null to show the fallback.
   image: Photo | null;
   // Current members, in official line order.
@@ -18,7 +20,7 @@ export type Group = {
 
 export type GroupsResult = { ok: true; groups: Group[] } | { ok: false; message: string };
 
-type Row = { slug: string; name: string; wikiTitle: string | null; members: { name: string; wikiTitle: string | null }[] };
+type Row = { slug: string; name: string; type: GroupType | null; wikiTitle: string | null; members: { name: string; wikiTitle: string | null }[] };
 
 // Not cached itself: the groups and their photos are cached separately so a
 // failed photo lookup retries within minutes instead of sitting in the hourly
@@ -32,6 +34,7 @@ export async function getGroups(): Promise<GroupsResult> {
   const groups = data.groups.map((g) => ({
     slug: g.slug,
     name: g.name,
+    type: g.type,
     image: images[g.slug]?.group ?? null,
     members: g.members.map(({ name }) => ({ name, image: images[g.slug]?.members[name] ?? null })),
   }));
@@ -45,7 +48,7 @@ async function loadGroups(): Promise<{ ok: true; groups: Row[] } | { ok: false; 
   cacheTag("groups");
   try {
     const rows = await db.query.groups.findMany({
-      columns: { slug: true, name: true, wikiTitle: true },
+      columns: { slug: true, name: true, type: true, wikiTitle: true },
       with: {
         members: {
           columns: { name: true, wikiTitle: true },

@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 3.25 · **Date:** 2026-12-23 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 3.26 · **Date:** 2026-12-24 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v3.26:** Each group has a type: boy, girl, co-ed or genderless. It shows on the groups page, and the sync sets it for groups it adds (sections 6.2, 6.3).
 > - **v3.25:** Member names on the groups page follow the dashboard's character format: capitals, with no spaces or punctuation, and no surname where the dashboard leaves it out (section 6.2). Search ignores spaces and punctuation in member names (section 6.3).
 > - **v3.24:** Removed ENHYPEN, which the crew hasn't covered (section 6.2). The sync adds it if a cover is posted.
 > - **v3.23:** Every cover is linked to a group. The video sync matches each title to a group, adds groups it hasn't seen from the K-pop Wiki, and adds or hides members as line-ups change, without touching the names and order typed by hand (sections 6.1, 6.2). Ten groups added. Migrations replace the groups seed file, and `db:seed` only creates the superadmin. In production, press Sync now once after this deploys.
@@ -245,7 +246,7 @@ Every K-pop group the crew has covered, with its current members. When a cover s
 
 **Tables** (`src/db/schema/groups.ts`):
 
-- `groups`: `id`, `slug` (unique), `name`, `wiki_title` (the group's page on the K-pop Wiki, unique, filled in by the sync).
+- `groups`: `id`, `slug` (unique), `name`, `type` (`boy`, `girl`, `coed` or `genderless`, or null when not known), `wiki_title` (the group's page on the K-pop Wiki, unique, filled in by the sync).
 - `group_members`: `id`, `group_id` (cascade on delete), `name` (stage name), `position` (line order, from 1), `wiki_title`, `active` (false once they leave). Unique on (`group_id`, `name`) and (`group_id`, `position`).
 - `youtube_videos.group_id`: the cover's group. Set to null if the group is deleted.
 
@@ -256,6 +257,8 @@ A **slug** is a short, fixed ID made from the name, using lowercase letters, num
 **Member name format:** as the crew writes characters in video descriptions, in capitals with no spaces or punctuation: `SCOUPS`, `THE8`, `JUNGKOOK`. Accents stay (`ROSÉ`). Surnames are left out where the descriptions leave them out (`CHAEWON`, not `KIMCHAEWON`). `memberName` in `src/lib/groups.ts` applies the format to members a sync adds, but it can't tell a surname from a stage name, so those may need a correction. Group names keep their own style (`aespa`).
 
 **Scope:** groups only. A cover by a soloist, a unit or an alter ego counts as the full group (DAYOUNG is WJSN), and a survival show counts as the group it formed (GP999 is Kep1er). Disbanded groups keep their last line-up. Members on hiatus or in military service are still members.
+
+**Type:** typed by hand like the names. The sync fills it in only when it's empty, from the wiki's Male groups, Female groups and Co-ed groups categories. The wiki has no category for genderless groups and lists XLOV as male, so a new genderless group needs a correction. A cover has the type of its group, solo and show covers included.
 
 **Matching a cover** (`src/lib/groups.ts`): titles look like `[ONE TAKE] ARTIST - SONG | [RepresENT] DANCE COVER`. The sync looks in the artist part for a stored group's name, or a name in `OTHER_NAMES` (shows, soloists, units and short forms like ZB1), as whole words and ignoring case. The first one wins. If there is none, it searches the wiki for the artist, and as a last resort looks for a group in the song part (`GIRLS WILL BE GIRLS - ITZY`). A cover that matches nothing is stored with no group and reported. A new group needs no code change; a new soloist, unit or show needs a line in `OTHER_NAMES`.
 
@@ -275,7 +278,7 @@ A casual page for browsing every group in the database (6.2) and getting an over
 **Layout:** option A in `docs/ui/groups-v2.html`. The earlier layout, option E in `docs/ui/groups.html`, is kept for reference.
 
 - **Search:** one box that matches group names or stage names, ignoring case and accents (`rose` finds `ROSÉ`). For members it also ignores spaces and punctuation (`the 8` finds `THE8`). A group stays in the list when its name or any member matches, and the match is highlighted. Filtering runs in the browser.
-- **Groups:** sorted by name, ignoring case, as a grid of cards: 1 column on phones, 2 from 640 px, 3 from 1024 px. Each card has the group's photo, its name and member count, and its members as round photos with stage names.
+- **Groups:** sorted by name, ignoring case, as a grid of cards: 1 column on phones, 2 from 640 px, 3 from 1024 px. Each card has the group's photo, its name, type and member count (`Boy group, 9 members`), and its members as round photos with stage names.
 - **Group photos:** every card uses the same 4:3 frame so rows line up. Landscape photos fill it, trimmed slightly at the sides. Portrait photos (about half of them) show whole, centred over a blurred, enlarged copy of the same photo, so the sides take the photo's colours. The copy reuses the same file, so it costs no extra download.
 - **Fallback:** when a group or member has no photo, or the photo fails to load, the tile shows the name's initial instead.
 - **Credit:** a line under the grid links to the K-pop Wiki on Fandom.

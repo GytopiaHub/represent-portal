@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import type { Group } from "@/server/groups/queries";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { GROUP_TYPE_LABELS } from "@/lib/groups";
 import { cn } from "@/lib/utils";
 
 // Strips accents so "rose" finds "ROSÉ". For precomposed text this keeps one
@@ -53,9 +54,12 @@ export function GroupBrowser({ groups }: { groups: Group[] }) {
               <section aria-labelledby={`group-${g.slug}`}>
                 <GroupPhoto group={g} />
                 <div className="flex flex-col gap-3 p-4">
-                  <h2 id={`group-${g.slug}`} className="flex items-baseline gap-2 text-base font-extrabold">
+                  <h2 id={`group-${g.slug}`} className="flex flex-wrap items-baseline gap-x-2 text-base font-extrabold">
                     <Highlight text={g.name} q={q} />
-                    <span className="text-xs font-normal text-muted-foreground">{plural(g.members.length, "member")}</span>
+                    <span className="text-xs font-normal text-muted-foreground">
+                      {g.type && `${GROUP_TYPE_LABELS[g.type]}, `}
+                      {plural(g.members.length, "member")}
+                    </span>
                   </h2>
                   <ul className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-x-2 gap-y-3">
                     {g.members.map((m) => (

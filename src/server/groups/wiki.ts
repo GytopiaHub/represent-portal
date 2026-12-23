@@ -1,5 +1,5 @@
 import "server-only";
-import { findName, type WikiMember } from "@/lib/groups";
+import { findName, type GroupType, type WikiMember } from "@/lib/groups";
 
 // The K-pop Wiki on Fandom, for who is in each group and for photos. API docs:
 // https://www.mediawiki.org/wiki/API:Query and https://www.mediawiki.org/wiki/API:Opensearch
@@ -12,6 +12,7 @@ type Page = {
   title: string;
   missing?: boolean;
   thumbnail?: Thumb;
+  categories?: { title: string }[];
   revisions?: { slots: { main: { content: string } } }[];
 };
 type Rename = { from: string; to: string };
@@ -62,11 +63,27 @@ export type WikiGroup = {
   page: string;
   // As the group writes it: page titles always start with a capital ("Aespa").
   name: string;
+  // Null when the page is in none of TYPE_CATEGORIES.
+  type: GroupType | null;
   members: WikiMember[];
 };
 
-// Only the top of the page, which holds the infobox.
-const TEXT = { prop: "revisions", rvprop: "content", rvslots: "main", rvsection: "0" };
+// The wiki has no category for genderless groups: it lists XLOV as male.
+const TYPE_CATEGORIES: Record<string, GroupType> = {
+  "Category:Male groups": "boy",
+  "Category:Female groups": "girl",
+  "Category:Co-ed groups": "coed",
+};
+
+// Only the top of the page, which holds the infobox, and the categories above.
+const GROUP_INFO = {
+  prop: "revisions|categories",
+  rvprop: "content",
+  rvslots: "main",
+  rvsection: "0",
+  clcategories: Object.keys(TYPE_CATEGORIES).join("|"),
+  cllimit: "max",
+};
 const textOf = (page: Page) => page.revisions?.[0]?.slots.main.content ?? "";
 
 // Reads the infobox: "| current = * [[Page title|Stage name]]" and so on, one
@@ -103,13 +120,20 @@ function parseGroup(page: Page): WikiGroup | null {
   if (members.length === 0 && !/present/i.test(fields.get("years") ?? "present")) members = membersIn("former");
   if (members.length < 2) return null;
   const name = fields.get("name")?.trim() ?? "";
-  return { page: page.title, name: /^[^[\]{}<>|]+$/.test(name) ? name : page.title, members };
+  // In two of them is a mistake on the wiki, so it's left for a person to decide.
+  const types = (page.categories ?? []).flatMap((c) => TYPE_CATEGORIES[c.title] ?? []);
+  return {
+    page: page.title,
+    name: /^[^[\]{}<>|]+$/.test(name) ? name : page.title,
+    type: types.length === 1 ? types[0] : null,
+    members,
+  };
 }
 
 // The groups on the given pages. Pages that aren't a group's are left out.
 export async function fetchGroups(titles: string[]) {
   const groups = new Map<string, WikiGroup>();
-  for (const [title, page] of await queryPages(titles, TEXT)) {
+  for (const [title, page] of await queryPages(titles, GROUP_INFO)) {
     const group = parseGroup(page);
     if (group) groups.set(title, group);
   }
@@ -121,7 +145,7 @@ export async function fetchGroups(titles: string[]) {
 export async function searchGroup(name: string): Promise<WikiGroup | null> {
   const [, titles] = await call<[string, string[]]>({ action: "opensearch", search: name, limit: "1", redirects: "resolve" });
   if (!titles[0]) return null;
-  const page = (await queryPages([titles[0]], TEXT)).get(titles[0]);
+  const page = (await queryPages([titles[0]], GROUP_INFO)).get(titles[0]);
   if (!page || findName(`${page.title}\n${textOf(page)}`, name) < 0) return null;
   return parseGroup(page);
 }
