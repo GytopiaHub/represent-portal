@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 3.24 · **Date:** 2026-12-23 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 3.25 · **Date:** 2026-12-23 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v3.25:** Member names on the groups page follow the dashboard's character format: capitals, with no spaces or punctuation, and no surname where the dashboard leaves it out (section 6.2). Search ignores spaces and punctuation in member names (section 6.3).
 > - **v3.24:** Removed ENHYPEN, which the crew hasn't covered (section 6.2). The sync adds it if a cover is posted.
 > - **v3.23:** Every cover is linked to a group. The video sync matches each title to a group, adds groups it hasn't seen from the K-pop Wiki, and adds or hides members as line-ups change, without touching the names and order typed by hand (sections 6.1, 6.2). Ten groups added. Migrations replace the groups seed file, and `db:seed` only creates the superadmin. In production, press Sync now once after this deploys.
 > - **v3.22:** Your covers moved from `/profile` to a My covers tab on the dashboard (section 6.1), beside a RepresENT tab with the channel as before. It has the same two tiles, with the covers grouped by year. `/profile` is the plain card again (section 6.4). UI option C chosen in `docs/ui/home-v3.html`.
@@ -252,18 +253,20 @@ A **slug** is a short, fixed ID made from the name, using lowercase letters, num
 
 **Names and order are typed by hand** and the table is the master copy. `0006_add_covered_groups.sql` holds the starting list, less ENHYPEN, which `0007_remove_enhypen.sql` takes out because it had no cover. That leaves 31 groups. There is no edit screen yet, so a correction is a migration.
 
+**Member name format:** as the crew writes characters in video descriptions, in capitals with no spaces or punctuation: `SCOUPS`, `THE8`, `JUNGKOOK`. Accents stay (`ROSÉ`). Surnames are left out where the descriptions leave them out (`CHAEWON`, not `KIMCHAEWON`). `memberName` in `src/lib/groups.ts` applies the format to members a sync adds, but it can't tell a surname from a stage name, so those may need a correction. Group names keep their own style (`aespa`).
+
 **Scope:** groups only. A cover by a soloist, a unit or an alter ego counts as the full group (DAYOUNG is WJSN), and a survival show counts as the group it formed (GP999 is Kep1er). Disbanded groups keep their last line-up. Members on hiatus or in military service are still members.
 
 **Matching a cover** (`src/lib/groups.ts`): titles look like `[ONE TAKE] ARTIST - SONG | [RepresENT] DANCE COVER`. The sync looks in the artist part for a stored group's name, or a name in `OTHER_NAMES` (shows, soloists, units and short forms like ZB1), as whole words and ignoring case. The first one wins. If there is none, it searches the wiki for the artist, and as a last resort looks for a group in the song part (`GIRLS WILL BE GIRLS - ITZY`). A cover that matches nothing is stored with no group and reported. A new group needs no code change; a new soloist, unit or show needs a line in `OTHER_NAMES`.
 
-**Line-ups** (`src/server/groups/sync.ts`): every video sync (6.1) reads each group's infobox from the [K-pop Wiki API](https://kpop.fandom.com/api.php) in `src/server/groups/wiki.ts`, and pairs its members with ours by wiki page, then by name (`Kim Jiwoong` is the wiki's `Jiwoong`).
+**Line-ups** (`src/server/groups/sync.ts`): every video sync (6.1) reads each group's infobox from the [K-pop Wiki API](https://kpop.fandom.com/api.php) in `src/server/groups/wiki.ts`, and pairs its members with ours by wiki page, then by name (`JEEMIN` is the wiki's `Bang Jeemin`).
 
 - In both: nothing changes.
 - Only in ours: hidden (`active` false). They keep their name and place, and come back if the wiki lists them again.
-- Only on the wiki: added at the end, with the wiki's spelling.
+- Only on the wiki: added at the end, with the wiki's spelling in the format above.
 - A group that isn't stored: added with the wiki's names and order. The page must be a group's, with 2 or more members, and use the name in the title.
 
-Syncs never rename, reorder or delete groups or members. If the wiki can't be read, the videos still sync and all groups and links stay as they were. If one page lists no members, that group is left alone. On 2026-12-23 all 92 covers matched, and every group had at least one.
+Syncs never rename, reorder or delete stored groups or members. If the wiki can't be read, the videos still sync and all groups and links stay as they were. If one page lists no members, that group is left alone. On 2026-12-23 all 92 covers matched, and every group had at least one.
 
 ### 6.3 Groups page
 
@@ -271,7 +274,7 @@ A casual page for browsing every group in the database (6.2) and getting an over
 
 **Layout:** option A in `docs/ui/groups-v2.html`. The earlier layout, option E in `docs/ui/groups.html`, is kept for reference.
 
-- **Search:** one box that matches group names or stage names, ignoring case and accents (`rose` finds `Rosé`). A group stays in the list when its name or any member matches, and the match is highlighted. Filtering runs in the browser.
+- **Search:** one box that matches group names or stage names, ignoring case and accents (`rose` finds `ROSÉ`). For members it also ignores spaces and punctuation (`the 8` finds `THE8`). A group stays in the list when its name or any member matches, and the match is highlighted. Filtering runs in the browser.
 - **Groups:** sorted by name, ignoring case, as a grid of cards: 1 column on phones, 2 from 640 px, 3 from 1024 px. Each card has the group's photo, its name and member count, and its members as round photos with stage names.
 - **Group photos:** every card uses the same 4:3 frame so rows line up. Landscape photos fill it, trimmed slightly at the sides. Portrait photos (about half of them) show whole, centred over a blurred, enlarged copy of the same photo, so the sides take the photo's colours. The copy reuses the same file, so it costs no extra download.
 - **Fallback:** when a group or member has no photo, or the photo fails to load, the tile shows the name's initial instead.

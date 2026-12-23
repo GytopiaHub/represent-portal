@@ -10,7 +10,7 @@ export function GroupsSkeleton() {
             <Skeleton className="aspect-video w-full rounded-none" />
             <div className="flex flex-col gap-3 p-4">
               <Skeleton className="h-5 w-32" />
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(4rem,1fr))] gap-x-2 gap-y-3">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-x-2 gap-y-3">
                 {Array.from({ length: 5 }, (_, j) => (
                   <div key={j} className="flex flex-col items-center gap-1">
                     <Skeleton className="size-13 rounded-full" />

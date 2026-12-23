@@ -84,6 +84,10 @@ export const foldName = (s: string) =>
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]/gu, "");
 
+// How member names are stored: as the crew writes characters in descriptions, in
+// capitals with no spaces or punctuation. Accents stay ("ROSÉ").
+export const memberName = (s: string) => s.normalize("NFC").toUpperCase().replace(/[^\p{L}\p{N}]/gu, "") || s;
+
 // page is null when the wiki lists a member without linking them.
 export type WikiMember = { name: string; page: string | null };
 export type StoredMember = { id: number; name: string; wikiTitle: string | null; active: boolean };
