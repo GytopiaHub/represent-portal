@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 3.23 · **Date:** 2026-12-23 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 3.24 · **Date:** 2026-12-23 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v3.24:** Removed ENHYPEN, which the crew hasn't covered (section 6.2). The sync adds it if a cover is posted.
 > - **v3.23:** Every cover is linked to a group. The video sync matches each title to a group, adds groups it hasn't seen from the K-pop Wiki, and adds or hides members as line-ups change, without touching the names and order typed by hand (sections 6.1, 6.2). Ten groups added. Migrations replace the groups seed file, and `db:seed` only creates the superadmin. In production, press Sync now once after this deploys.
 > - **v3.22:** Your covers moved from `/profile` to a My covers tab on the dashboard (section 6.1), beside a RepresENT tab with the channel as before. It has the same two tiles, with the covers grouped by year. `/profile` is the plain card again (section 6.4). UI option C chosen in `docs/ui/home-v3.html`.
 > - **v3.21:** Members see the covers they danced in on `/profile`, with their character or Backup, and tiles for their covers all time and this year (section 6.4). The profile card is now a slim strip above them. UI option D chosen in `docs/ui/profile-v2.html`. The person panel on `/members` uses the same list.
@@ -249,7 +250,7 @@ Every K-pop group the crew has covered, with its current members. When a cover s
 
 A **slug** is a short, fixed ID made from the name, using lowercase letters, numbers and hyphens only, so it's safe in a URL: `LE SSERAFIM` is `le-sserafim`, `&TEAM` is `and-team`. It doesn't change when a display name is corrected.
 
-**Names and order are typed by hand** and the table is the master copy. `0006_add_covered_groups.sql` holds the starting list of 32 groups. There is no edit screen yet, so a correction is a migration.
+**Names and order are typed by hand** and the table is the master copy. `0006_add_covered_groups.sql` holds the starting list, less ENHYPEN, which `0007_remove_enhypen.sql` takes out because it had no cover. That leaves 31 groups. There is no edit screen yet, so a correction is a migration.
 
 **Scope:** groups only. A cover by a soloist, a unit or an alter ego counts as the full group (DAYOUNG is WJSN), and a survival show counts as the group it formed (GP999 is Kep1er). Disbanded groups keep their last line-up. Members on hiatus or in military service are still members.
 
@@ -262,7 +263,7 @@ A **slug** is a short, fixed ID made from the name, using lowercase letters, num
 - Only on the wiki: added at the end, with the wiki's spelling.
 - A group that isn't stored: added with the wiki's names and order. The page must be a group's, with 2 or more members, and use the name in the title.
 
-Syncs never rename, reorder or delete groups or members. If the wiki can't be read, the videos still sync and all groups and links stay as they were. If one page lists no members, that group is left alone. On 2026-12-23 all 92 covers matched, across 31 groups.
+Syncs never rename, reorder or delete groups or members. If the wiki can't be read, the videos still sync and all groups and links stay as they were. If one page lists no members, that group is left alone. On 2026-12-23 all 92 covers matched, and every group had at least one.
 
 ### 6.3 Groups page
 
