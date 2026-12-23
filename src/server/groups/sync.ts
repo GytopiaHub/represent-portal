@@ -1,7 +1,7 @@
 import "server-only";
 import { eq, inArray } from "drizzle-orm";
 import { db, groupMembers, groups, type Db } from "@/db";
-import { artistName, compareMembers, groupInArtist, groupInTitle, groupSlug } from "@/lib/groups";
+import { artistName, compareMembers, groupInArtist, groupInTitle, groupSlug, memberName } from "@/lib/groups";
 import { fetchGroups, searchGroup, type WikiGroup } from "./wiki";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -76,7 +76,7 @@ export async function saveGroups(tx: Tx, wiki: WikiData): Promise<Map<string, nu
     if (row) {
       ids.set(g.page, row.id);
       await tx.insert(groupMembers).values(
-        g.members.map((m, i) => ({ groupId: row.id, name: m.name, position: i + 1, wikiTitle: m.page })),
+        g.members.map((m, i) => ({ groupId: row.id, name: memberName(m.name), position: i + 1, wikiTitle: m.page })),
       ).onConflictDoNothing();
       continue;
     }
@@ -106,7 +106,7 @@ export async function saveGroups(tx: Tx, wiki: WikiData): Promise<Map<string, nu
       if (joined.length > 0) {
         await tx
           .insert(groupMembers)
-          .values(joined.map((m, i) => ({ groupId: id, name: m.name, position: last + i + 1, wikiTitle: m.page })))
+          .values(joined.map((m, i) => ({ groupId: id, name: memberName(m.name), position: last + i + 1, wikiTitle: m.page })))
           .onConflictDoNothing();
       }
     }

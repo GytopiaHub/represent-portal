@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
-// Strips accents so "rose" finds "Rosé". For precomposed text this keeps one
+// Strips accents so "rose" finds "ROSÉ". For precomposed text this keeps one
 // character per original character, so Highlight can reuse the match index.
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -16,10 +16,15 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 export function GroupBrowser({ groups }: { groups: Group[] }) {
   const [query, setQuery] = useState("");
   const q = fold(query.trim());
+  // Member names have no spaces or punctuation, so "the 8" has to find "THE8".
+  const memberQ = q.replace(/[^\p{L}\p{N}]/gu, "");
 
   const shown = useMemo(
-    () => (q ? groups.filter((g) => fold(g.name).includes(q) || g.members.some((m) => fold(m.name).includes(q))) : groups),
-    [groups, q],
+    () =>
+      q
+        ? groups.filter((g) => fold(g.name).includes(q) || (memberQ && g.members.some((m) => fold(m.name).includes(memberQ))))
+        : groups,
+    [groups, q, memberQ],
   );
 
   return (
@@ -52,7 +57,7 @@ export function GroupBrowser({ groups }: { groups: Group[] }) {
                     <Highlight text={g.name} q={q} />
                     <span className="text-xs font-normal text-muted-foreground">{plural(g.members.length, "member")}</span>
                   </h2>
-                  <ul className="grid grid-cols-[repeat(auto-fill,minmax(4rem,1fr))] gap-x-2 gap-y-3">
+                  <ul className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-x-2 gap-y-3">
                     {g.members.map((m) => (
                       <li key={m.name} className="flex flex-col items-center gap-1 text-center">
                         <Photo
@@ -63,7 +68,7 @@ export function GroupBrowser({ groups }: { groups: Group[] }) {
                           sizes="52px"
                         />
                         <span className="text-xs leading-tight font-bold">
-                          <Highlight text={m.name} q={q} />
+                          <Highlight text={m.name} q={memberQ} />
                         </span>
                       </li>
                     ))}

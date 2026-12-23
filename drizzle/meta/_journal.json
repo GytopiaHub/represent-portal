@@ -57,6 +57,13 @@
       "when": 1798040438552,
       "tag": "0007_remove_enhypen",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798040984787,
+      "tag": "0008_format_member_names",
+      "breakpoints": true
     }
   ]
 }
