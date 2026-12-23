@@ -3,6 +3,8 @@ import { Card } from "@/components/ui/card";
 import { getChannelData } from "@/server/youtube/queries";
 import { daysSince, formatCompact } from "@/lib/channel-stats";
 import { ChannelExplorer } from "./channel-explorer";
+import { DashboardHeading } from "./dashboard-heading";
+import { DashboardTabs } from "./dashboard-tabs";
 import { LocalTime } from "./local-time";
 import { SyncButton } from "./sync-button";
 
@@ -10,7 +12,9 @@ export async function Dashboard() {
   const data = await getChannelData();
   if (!data.ok) {
     return (
-      <Card className="px-6" role="alert">
+      <>
+        <DashboardHeading />
+        <Card className="px-6" role="alert">
         <p className="font-medium">Channel data is unavailable</p>
         <p className="text-sm text-muted-foreground">{data.message}</p>
         {data.isAdmin && (
@@ -18,11 +22,12 @@ export async function Dashboard() {
             <SyncButton />
           </div>
         )}
-      </Card>
+        </Card>
+      </>
     );
   }
 
-  const { channel, covers, syncedAt, now, isAdmin } = data;
+  const { channel, covers, mine, syncedAt, now, isAdmin } = data;
   // Measured from now, because the last sync can be a day old.
   const latest = covers[0];
   const sinceLast = latest ? daysSince(latest.publishedAt, new Date(now)) : null;
@@ -33,7 +38,7 @@ export async function Dashboard() {
         ? "Last cover today"
         : `Last cover ${sinceLast} day${sinceLast === 1 ? "" : "s"} ago`;
 
-  return (
+  const view = (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <p className="text-xs font-semibold">
@@ -61,5 +66,19 @@ export async function Dashboard() {
       </section>
       <ChannelExplorer covers={covers} nowIso={now} />
     </div>
+  );
+  // Only people on the crew list get the My covers tab.
+  if (!mine) {
+    return (
+      <>
+        <DashboardHeading />
+        {view}
+      </>
+    );
+  }
+  return (
+    <DashboardTabs mine={mine} nowIso={now}>
+      {view}
+    </DashboardTabs>
   );
 }
