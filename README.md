@@ -10,7 +10,7 @@ Stack: Next.js 16 (App Router, Cache Components) · Neon Postgres · Drizzle · 
 cp .env.example .env      # fill in DATABASE_URL and DEV_DB_ENDPOINT (development branch), the YouTube vars and the sign-in vars
 npm install
 npm run db:reset          # drops every table and enum, then runs the migrations (destructive, development only)
-npm run db:seed           # loads groups and the superadmin (SUPERADMIN_EMAIL); safe to re-run
+npm run db:seed           # creates the superadmin (SUPERADMIN_EMAIL); safe to re-run
 npm run dev
 ```
 
@@ -27,6 +27,10 @@ curl -H "Authorization: Bearer <CRON_SECRET>" http://localhost:3000/api/cron/syn
 ```
 
 Generate the secret with `openssl rand -hex 32`. In production, set it in Vercel before deploying, and use your own domain in the command. Runs are listed under Cron Jobs in the Vercel project. See SRS 6.1.
+
+### Groups
+
+Migrations load the groups, and the video sync keeps them current: it links each cover to a group, adds new groups and joiners from the K-pop Wiki, and hides members who leave. It never changes names or order already in the database. Sync now names any cover it couldn't link. If that's a soloist, unit or survival show, add it to `OTHER_NAMES` in `src/lib/groups.ts`. To correct a name or the order, write a migration with `npm run db:generate -- --custom --name <what_changed>`. See SRS 6.2.
 
 ### Google sign-in
 
@@ -57,7 +61,7 @@ src/
   features/<domain>/   UI for one domain (added as features are rebuilt)
   components/          shared UI: ui/ (shadcn, via `npx shadcn add`), layout/, common/
   server/              the only code that touches the database or secret-keyed APIs (SEC-1)
-  db/                  Drizzle client, schema/ (one file per domain) and seed/ (reference data)
+  db/                  Drizzle client, and schema/ (one file per domain)
   lib/                 framework-free helpers usable anywhere
 scripts/               db:reset, db:seed, crew:import, crew:prune, the Vercel build
 drizzle/               generated SQL migrations; commit them, never edit one that has been merged
@@ -84,4 +88,4 @@ Imports only point down: `app → features → components, lib` and `app, featur
 
 The live code keeps running on the new schema until the build finishes, so add first and remove later. See SRS NFR-7. Don't use `drizzle-kit push`: it changes the database without leaving a migration.
 
-Scripts: `db:generate` (write a migration from schema changes), `db:migrate` (apply migrations), `db:reset` (drop everything, then run the migrations; development only), `db:seed` (load groups and the superadmin, safe to re-run), `crew:import` (load the crew list from a private file), `crew:prune` (remove Past credits people who never danced; dry run without `--apply`), `db:studio`.
+Scripts: `db:generate` (write a migration from schema changes), `db:migrate` (apply migrations), `db:reset` (drop everything, then run the migrations; development only), `db:seed` (create the superadmin, safe to re-run), `crew:import` (load the crew list from a private file), `crew:prune` (remove Past credits people who never danced; dry run without `--apply`), `db:studio`.

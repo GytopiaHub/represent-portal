@@ -12,7 +12,8 @@ Stack: Next.js 16, Neon Postgres, Drizzle, Better Auth, Vercel. Structure and se
 
 - Never run `drizzle-kit push`.
 - Gene runs `npm run db:reset` himself.
-- Reference data goes in `src/db/seed/` and loads with `npm run db:seed`. Deploys don't run the seed, so say in the plan if production needs it.
+- Reference data goes in a custom migration (`npm run db:generate -- --custom --name <what_changed>`), so deploys load it. `npm run db:seed` only creates the superadmin, and deploys don't run it.
+- Group names and member order are typed by hand. The video sync must never change them (SRS 6.2).
 
 ## Docs to keep in sync
 

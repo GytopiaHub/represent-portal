@@ -1,17 +1,13 @@
-// Loads the reference data in src/db/seed/ (SRS 6.2) and the superadmin
-// (SRS 6.5). Safe to run again, all in one transaction:
-// - groups are upserted by slug and each seeded group's members are replaced;
-//   groups not in the seed are left alone.
-// - the user with SUPERADMIN_EMAIL is created, or made the approved
-//   superadmin if they already exist. Any other superadmin becomes an admin, so
-//   changing the email leaves no hidden account behind. Other users are left alone.
+// Creates the superadmin (SRS 6.5). Safe to run again, in one transaction: the
+// user with SUPERADMIN_EMAIL is created, or made the approved superadmin if they
+// already exist. Any other superadmin becomes an admin, so changing the email
+// leaves no hidden account behind. Other users are left alone.
 // The email comes from the environment because real emails can't be committed (SEC-4).
 import "dotenv/config";
 import { Pool } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-serverless";
-import { and, eq, ne, sql } from "drizzle-orm";
-import { groupMembers, groups, user } from "../src/db/schema";
-import { seedGroups } from "../src/db/seed/groups";
+import { and, eq, ne } from "drizzle-orm";
+import { user } from "../src/db/schema";
 
 async function main() {
   const adminEmail = process.env.SUPERADMIN_EMAIL?.trim().toLowerCase();
@@ -22,17 +18,6 @@ async function main() {
   const db = drizzle(pool);
   try {
     await db.transaction(async (tx) => {
-      for (const g of seedGroups) {
-        const [row] = await tx
-          .insert(groups)
-          .values({ slug: g.slug, name: g.name })
-          .onConflictDoUpdate({ target: groups.slug, set: { name: sql`excluded.name` } })
-          .returning({ id: groups.id });
-        await tx.delete(groupMembers).where(eq(groupMembers.groupId, row.id));
-        await tx
-          .insert(groupMembers)
-          .values(g.members.map((name, i) => ({ groupId: row.id, name, position: i + 1 })));
-      }
       await tx
         .update(user)
         .set({ role: "admin" })
@@ -54,8 +39,7 @@ async function main() {
           set: { role: "superadmin", status: "approved", emailVerified: true },
         });
     });
-    const members = seedGroups.reduce((n, g) => n + g.members.length, 0);
-    console.log(`Seeded ${seedGroups.length} groups, ${members} group members and the superadmin.`);
+    console.log("Seeded the superadmin.");
   } finally {
     await pool.end();
   }

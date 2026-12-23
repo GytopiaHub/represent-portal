@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import { revalidateTag } from "next/cache";
 import { syncVideos } from "@/server/youtube/sync";
 
 const digest = (value: string) => createHash("sha256").update(value).digest();
@@ -13,7 +14,10 @@ export async function GET(request: Request) {
   }
   try {
     const result = await syncVideos();
+    revalidateTag("groups", { expire: 0 });
     console.log(`Synced ${result.videos} videos and ${result.credits} credits.`);
+    if (result.addedGroups.length > 0) console.log(`Added groups: ${result.addedGroups.join(", ")}.`);
+    if (result.unmatched.length > 0) console.warn(`Covers with no group: ${result.unmatched.join("; ")}.`);
     return Response.json(result);
   } catch (err) {
     console.error("Video sync failed:", err instanceof Error ? err.message : err);
