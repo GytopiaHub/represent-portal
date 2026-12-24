@@ -1,8 +1,9 @@
 import "server-only";
 import { eq, inArray } from "drizzle-orm";
-import { crew, crewHandles, db, youtubeCredits } from "@/db";
+import { crew, crewHandles, db, groups, youtubeCredits } from "@/db";
 import { isOfficialCover } from "@/lib/covers";
 import { compareRoles, creditMatcher, DANCER_ROLES, type Credit } from "@/lib/credits";
+import type { GroupType } from "@/lib/groups";
 import { isAdminRole } from "@/lib/roles";
 import { requireUser } from "@/server/auth/session";
 import type { Channel, Video } from "./api";
@@ -17,8 +18,11 @@ export type CoverPerson = {
 };
 export type Cover = Video & { people: CoverPerson[] };
 
-// The viewer's own credits on a cover, for the My covers tab.
-export type MyCover = Video & { credits: Pick<Credit, "role" | "character">[] };
+// The viewer's own credits on a cover and the group it covers, for the My covers tab.
+export type MyCover = Video & {
+  credits: Pick<Credit, "role" | "character">[];
+  group: { id: number; type: GroupType | null } | null;
+};
 
 // isAdmin: whether the viewer can start a sync. mine: the covers the viewer
 // danced in, newest first, or null when they have no crew row (such as the
@@ -35,9 +39,9 @@ export async function getChannelData(): Promise<VideosResult> {
   const viewer = await requireUser();
   const isAdmin = isAdminRole(viewer.role);
   try {
-    const [row, videos, credits, people, oldHandles, me] = await Promise.all([
+    const [row, videos, credits, people, oldHandles, me, groupRows] = await Promise.all([
       db.query.youtubeChannel.findFirst(),
-      db.query.youtubeVideos.findMany({ columns: { groupId: false }, orderBy: (v, { desc }) => [desc(v.publishedAt)] }),
+      db.query.youtubeVideos.findMany({ orderBy: (v, { desc }) => [desc(v.publishedAt)] }),
       db
         .select()
         .from(youtubeCredits)
@@ -47,6 +51,7 @@ export async function getChannelData(): Promise<VideosResult> {
       db.select({ id: crew.id, name: crew.name, instagram: crew.instagram }).from(crew),
       db.select().from(crewHandles),
       db.query.crew.findFirst({ columns: { id: true }, where: eq(crew.userId, viewer.id) }),
+      db.select({ id: groups.id, type: groups.type }).from(groups),
     ]);
     if (!row) return { isAdmin, ok: false, message: "The videos haven't been synced from YouTube yet." };
     const match = creditMatcher(people, oldHandles);
@@ -68,19 +73,23 @@ export async function getChannelData(): Promise<VideosResult> {
       person.credits.push({ role: c.role, character: c.character });
     }
     const { title, handle, subscribers, views, syncedAt } = row;
+    const groupById = new Map(groupRows.map((g) => [g.id, g]));
     const official = videos
       .filter((v) => isOfficialCover(v.title))
-      .map((v) => ({ ...v, publishedAt: v.publishedAt.toISOString() }));
+      .map(({ groupId, ...v }) => ({
+        video: { ...v, publishedAt: v.publishedAt.toISOString() },
+        group: groupId === null ? null : (groupById.get(groupId) ?? null),
+      }));
     return {
       isAdmin,
       ok: true,
       channel: { title, handle, subscribers, views },
-      covers: official.map((v) => ({ ...v, people: [...(byVideo.get(v.id)?.values() ?? [])] })),
+      covers: official.map(({ video }) => ({ ...video, people: [...(byVideo.get(video.id)?.values() ?? [])] })),
       // Only the viewer's own credits, never the rest of the cast.
       mine: me
-        ? official.flatMap((v) => {
-            const mine = myCredits.get(v.id);
-            return mine ? [{ ...v, credits: mine.sort((a, b) => compareRoles(a.role, b.role)) }] : [];
+        ? official.flatMap(({ video, group }) => {
+            const mine = myCredits.get(video.id);
+            return mine ? [{ ...video, group, credits: mine.sort((a, b) => compareRoles(a.role, b.role)) }] : [];
           })
         : null,
       syncedAt: syncedAt.toISOString(),

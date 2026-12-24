@@ -1,8 +1,9 @@
 # RepresENT Portal — Software Requirements Specification
 
-**Version:** 3.26 · **Date:** 2026-12-24 · **Audience:** Claude (implementation agent) and RepresENT admins
+**Version:** 3.27 · **Date:** 2026-12-24 · **Audience:** Claude (implementation agent) and RepresENT admins
 
 > **Changelog**
+> - **v3.27:** The My covers tab counts the boy groups and girl groups the viewer has covered (section 6.1).
 > - **v3.26:** Each group has a type: boy, girl, co-ed or genderless. It shows on the groups page, and the sync sets it for groups it adds (sections 6.2, 6.3).
 > - **v3.25:** Member names on the groups page follow the dashboard's character format: capitals, with no spaces or punctuation, and no surname where the dashboard leaves it out (section 6.2). Search ignores spaces and punctuation in member names (section 6.3).
 > - **v3.24:** Removed ENHYPEN, which the crew hasn't covered (section 6.2). The sync adds it if a cover is posted.
@@ -192,10 +193,11 @@ Everything is computed in the browser from the data the page already has, so the
 
 **My covers tab:** option C in `docs/ui/home-v3.html`. Approved accounts linked to a crew row (6.5) get a switch on the heading line (below it on phones) with two tabs: **RepresENT**, everything above, open by default, and **My covers**. Accounts with no crew row, such as the superadmin, see no switch. The tab is held in the browser like the period, and the RepresENT view stays mounted while hidden, so its period and search survive a switch. Left and right arrows move between the tabs.
 
-- Two tiles: covers all time, and covers this calendar year (in `Asia/Singapore`).
+- Four tiles, two across on phones and four from 768 px: covers all time, covers this calendar year (in `Asia/Singapore`), boy groups and girl groups.
+- The group tiles count different groups, all time, with the number of covers underneath. They use the group each cover is linked to and its type (6.2), so solo and unit songs count towards that group. Genderless and co-ed groups have no tile: a line under the tiles gives their count when the viewer has covered one, such as `Plus 1 genderless group (1 cover).` Covers with no group, or whose group has no type, are left out.
 - Then the official covers they danced in, newest first, grouped under each year with its count. Each row has the thumbnail, title, date, views and their character or Backup, and links to YouTube. The rows are the person panel's on `/members` (`src/components/common/credited-video-list.tsx`), shown in full rather than 12 at a time.
 - With no covers yet it says so.
-- `getChannelData()` finds the viewer's crew row by `user_id` and returns `mine`: their covers with only their own credits, matched the same way as the cast lists below. Null with no crew row. Other dancers' names and crew ids aren't added for members.
+- `getChannelData()` finds the viewer's crew row by `user_id` and returns `mine`: their covers with only their own credits and the group's id and type, matched the same way as the cast lists below. Null with no crew row. Other dancers' names and crew ids aren't added for members.
 
 The page shows when the data was last synced, in the viewer's local time. Admins also get a **Sync now** button there, and on the message shown before the first sync. It runs the daily sync below straight away, for example after fixing a description on YouTube. `syncNow()` (`src/server/youtube/actions.ts`) calls `requireAdmin()`. Press it once after releasing a change to what the sync stores, because a deploy doesn't sync.
 
