@@ -2,6 +2,8 @@
 
 Stack: Next.js 16, Neon Postgres, Drizzle, Better Auth, Vercel. Structure and setup are in `README.md`; requirements are in `docs/SRS.md`.
 
+Gene's general rules are in `.claude/rules/general.md` and always apply. If they conflict with this file, this file wins.
+
 ## Database changes
 
 1. Edit the schema in `src/db/schema/<domain>.ts`. Re-export new files from `schema/index.ts`.
